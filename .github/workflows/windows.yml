@@ -1,0 +1,43 @@
+name: ARS Windows x64
+on:
+  workflow_dispatch:
+  push:
+    tags: ["ars-v*"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Check
+        run: cargo check --workspace --locked
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked
+      - name: Unit tests
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Collect source
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          git archive --format=zip --prefix=ARS/ -o dist/ARS-source.zip HEAD
+      - name: Test file manager core
+        working-directory: vendor/files-ui
+        run: cargo test --locked -p rf-core --lib
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+          }
+          ./installer/build-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARS-Windows-x64
+          path: dist/*
+          if-no-files-found: error
