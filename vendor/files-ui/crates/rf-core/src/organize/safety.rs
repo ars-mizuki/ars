@@ -276,7 +276,7 @@ mod tests {
     fn a_program_run_from_a_folder_does_not_make_the_folder_the_apps_own() {
         let p = prot();
         // only the program file itself is left alone
-        assert!(p.is_app_file(Path::new(r"e:\indirilenler\RUSTYFILES.EXE")));
+        assert!(p.is_app_file(Path::new(r"e:\indirilenler\ARS FILES.EXE")));
         assert!(!p.is_app_file(Path::new(r"E:\Indirilenler\foto.jpg")));
         assert_eq!(p.refuse(Path::new(r"E:\Indirilenler"), false), None);
         assert_eq!(p.refuse(Path::new(r"E:\Indirilenler"), true), None);
