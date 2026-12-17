@@ -185,6 +185,7 @@ class ArsLauncher : Form
 
         ActivatePage(0);
         Load_();
+        Activated += delegate { SyncAutoHide(); };
         AcceptButton = save;
     }
 
@@ -428,11 +429,30 @@ class ArsLauncher : Form
             }
             foreach (Opt o in opts) { string v; if (kv.TryGetValue(o.Key, out v)) o.Set(v); }
             if (!kv.ContainsKey("badgetext") && kv.ContainsKey("nama")) badge.Text=kv["nama"];
+            if (kv.ContainsKey("autohide")) savedHide = kv["autohide"];
             if (kv.ContainsKey("putar")) stamp = kv["putar"];
             status.Text = "";
         }
         catch { status.Text = "Pengaturan lama gagal dibaca"; }
     }
+
+    // Reconcile the Island menu without resetting unsaved Studio controls.
+    void SyncAutoHide()
+    {
+        try {
+            string file = Path.Combine(dir, "tampilan.txt");
+            if (!File.Exists(file)) return;
+            Opt option = opts.Find(delegate(Opt o) { return o.Key == "autohide"; });
+            if (option == null || option.Get() != savedHide) return;
+            foreach (string line in File.ReadAllLines(file, System.Text.Encoding.UTF8))
+                if (line == "autohide=1" || line == "autohide=0") {
+                    savedHide = line.Substring(9);
+                    option.Set(savedHide);
+                }
+        } catch (IOException) { }
+          catch (UnauthorizedAccessException) { }
+    }
+    string savedHide = "0";
 
     void Save(bool play)
     {
@@ -457,6 +477,7 @@ class ArsLauncher : Form
             File.WriteAllLines(temp, rows.ToArray(), System.Text.Encoding.UTF8);
             if (File.Exists(file)) File.Replace(temp, file, null);
             else File.Move(temp,file);
+            savedHide = opts.Find(delegate(Opt o) { return o.Key == "autohide"; }).Get();
             status.Text = "Perubahan tersimpan";
             if (Process.GetProcessesByName("DynamicCyae").Length == 0) StartIsland();
         }

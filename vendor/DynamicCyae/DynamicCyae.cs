@@ -135,6 +135,22 @@ partial class Island : Form
         lineM.Click += delegate { rgb = !rgb; SaveCustom(); SetStyle("garis", rgb ? "1" : "0"); };
         menu.Opening += delegate { lineM.Checked = rgb; };
         menu.Items.Add(lineM);
+        ToolStripMenuItem hideItem = new ToolStripMenuItem("Auto-hide");
+        menu.Opening += delegate {
+            LoadStyle();
+            hideItem.Checked = autoHide;
+            activeAt = DateTime.Now;
+        };
+        hideItem.Click += delegate {
+            autoHide = !autoHide;
+            hideItem.Checked = autoHide;
+            activeAt = DateTime.Now;
+            hideLine = false;
+            SetStyle("autohide", autoHide ? "1" : "0");
+            SaveCustom();
+            rev++;
+        };
+        menu.Items.Add(hideItem);
         menu.Items.Add("Pengaturan ARS", null, delegate {
             try { System.Diagnostics.Process.Start(Environment.GetEnvironmentVariable("ARS_SHELL"), "--open-settings"); }
             catch { Note("ARS", "Pengaturan tidak tersedia", "Buka ARS dari Start."); }
@@ -576,7 +592,7 @@ partial class Island : Form
         view = m;
         bool note = !open && DateTime.Now < noteUntil;
         // auto hide: 5 detik gak dipakai -> jadi garis biru tipis; harus tepat di garisnya buat memanggil lagi
-        bool busy = open || editing || note || notify || dragOver || pending || custOn;
+        bool busy = open || editing || note || notify || dragOver || pending || custOn || ContextMenuStrip.Visible;
         if (busy || !autoHide) activeAt = DateTime.Now;
         hideLine = autoHide && (DateTime.Now - activeAt).TotalSeconds > hideSecs;
         dotsHover = false;
