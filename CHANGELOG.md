@@ -1,3 +1,7 @@
+## 8.0.1
+
+Layar pembuka Win32 dimulai sebelum inisialisasi shell, dengan pemuatan island secara paralel dan transisi berdasarkan kesiapan UI. Installer mendaftarkan tugas login tanpa jeda bila autostart dipilih.
+
 ## 8.0.0
 
 Launcher terpadu, pembukaan saat login, avatar aplikasi pengirim, indikator aktivitas tambahan dan tab Auto-hide untuk Menu Bar.

@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "8.0.0"
+  #define AppVersion "8.0.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\target\release"
@@ -57,6 +57,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""ARS Autostart"" /F"; Flags: runhidden; RunOnceId: "RemoveAbraTask"
 
 [Run]
+Filename: "{app}\{#AppExe}"; Parameters: "--register-login"; Flags: runhidden waituntilterminated; Tasks: autostart
 Filename: "{app}\{#AppExe}"; Description: "Launch ARS now"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: IsRelaunch
 

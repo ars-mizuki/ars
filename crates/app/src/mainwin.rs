@@ -347,6 +347,14 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         return LRESULT(0);
     }
     match msg {
+        crate::boot::SHELL_READY => {
+            crate::boot::ready();
+            LRESULT(0)
+        }
+        crate::boot::OFFER => {
+            crate::drop_win::offer();
+            LRESULT(0)
+        }
         crate::prefs::WM_PREFS => {
             if !crate::prefs::get().notch_send {
                 crate::drop_win::close();

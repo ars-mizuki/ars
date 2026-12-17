@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod boot;
 mod companion;
 mod controlcenter;
 mod dock;
@@ -143,7 +144,19 @@ fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--files")) {
         return files::run();
     }
-    log::init(paths::log());
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--register-login")) {
+        if let Ok(exe) = std::env::current_exe() {
+            prefs::init();
+            if nacre_platform::startup::set(true, &exe).is_ok() {
+                prefs::update(|s| s.autostart = true);
+                return;
+            }
+        }
+        std::process::exit(1);
+    }
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--test-intro")) {
+        return boot::probe();
+    }
     if let Some(pid) = args.after {
         let mut waited = 0;
         while waited < 150 && nacre_platform::process::is_alive(pid) {
@@ -168,6 +181,12 @@ fn main() {
         }
     };
     let _keep = mutex;
+    let intro = if args.exit_after.is_none() && !args.open_settings && args.after.is_none() {
+        boot::start()
+    } else {
+        None
+    };
+    log::init(paths::log());
     log::line(
         "start",
         &format!("hide={} demo={}", args.hide_taskbar, args.demo_surface),
@@ -194,21 +213,10 @@ fn main() {
     prefs::init();
     nacre_platform::text::prefer(prefs::get().font.faces());
     let pref = prefs::get();
-    let mut intro = if args.exit_after.is_none() && !args.open_settings && !pref.reduce_motion {
-        companion::intro(!args.no_island && pref.dynamic && pref.notch_enabled).ok()
-    } else {
-        None
-    };
-    if let Some(child) = intro.as_mut() {
-        use std::io::Read;
-        if let Some(mut pipe) = child.stdout.take() {
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::spawn(move || {
-                let _ = pipe.read(&mut [0]);
-                let _ = tx.send(());
-            });
-            let _ = rx.recv_timeout(std::time::Duration::from_secs(3));
-        }
+    let island = !args.no_island && pref.dynamic && pref.notch_enabled;
+    boot::configure(island, pref.reduce_motion);
+    if island {
+        companion::launch(false);
     }
     let host = match nacre_ui::host::Host::new() {
         Ok(h) => h,
@@ -246,11 +254,7 @@ fn main() {
         }
     }
 
-    if !args.no_island && pref.dynamic {
-        if pref.notch_enabled {
-            companion::launch(false);
-        }
-    } else if !args.no_island {
+    if !args.no_island && !pref.dynamic {
         if let Err(e) = notch::Notch::create(
             &host,
             notch::Options {
@@ -342,14 +346,34 @@ fn main() {
         mainwin::set_taskbar_hidden(true);
     }
 
-    if let Some(mut child) = intro.take() {
-        drop(child.stdin.take());
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
+    // Release the overlay only after the shell dispatcher has started.
+    if intro.is_some() {
+        unsafe {
+            let _ = PostMessageW(
+                Some(main_hwnd),
+                boot::SHELL_READY,
+                windows::Win32::Foundation::WPARAM(0),
+                windows::Win32::Foundation::LPARAM(0),
+            );
+        }
     }
     if !pref.drop_asked && args.exit_after.is_none() {
-        drop_win::offer();
+        if let Some(thread) = intro {
+            let target = main_hwnd.0 as isize;
+            std::thread::spawn(move || {
+                let _ = thread.join();
+                unsafe {
+                    let _ = PostMessageW(
+                        Some(windows::Win32::Foundation::HWND(target as *mut _)),
+                        boot::OFFER,
+                        windows::Win32::Foundation::WPARAM(0),
+                        windows::Win32::Foundation::LPARAM(0),
+                    );
+                }
+            });
+        } else {
+            drop_win::offer();
+        }
     }
     unsafe {
         let mut msg = MSG::default();

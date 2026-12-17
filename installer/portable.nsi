@@ -11,9 +11,9 @@ Caption "ARS — Adaptive Responsive Shell"
 OutFile "..\dist\ARS-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\ARS"
 SetCompressor /SOLID lzma
-VIProductVersion "8.0.0.0"
+VIProductVersion "8.0.1.0"
 VIAddVersionKey "ProductName" "ARS"
-VIAddVersionKey "FileVersion" "8.0.0"
+VIAddVersionKey "FileVersion" "8.0.1"
 VIAddVersionKey "FileDescription" "ARS Setup"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -66,7 +66,7 @@ Section
   CreateShortcut "$SMPROGRAMS\ARS.lnk" "$INSTDIR\ARS.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "ARS"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\ARS.exe"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "8.0.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "8.0.1"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1

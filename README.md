@@ -1,4 +1,4 @@
-# ARS 8.0.0 — Adaptive Responsive Shell
+# ARS 8.0.1 — Adaptive Responsive Shell
 
 ![Logo ARS](assets/ARS.png)
 
@@ -8,7 +8,7 @@ Shell desktop eksperimental untuk Windows 11 x64. ARS mengembangkan ABRA 0.6.1 d
 
 Buka ARS dari Start atau ikon tray. Pengaturan umum menyatukan pintasan ke Dynamic Island, tampilan dan ARS Files. Atur sembunyi otomatis Menu Bar melalui tab terakhir Auto-hide. Saat jendela bertumpang tindih, arahkan pointer ke tepi atas untuk melihat Menu Bar kembali.
 
-Tekan Esc untuk melewati animasi pembuka. Izin notifikasi Windows diperlukan untuk membaca pengirim. Jika aplikasi tidak menyediakan ikon, ARS menampilkan inisial. Saat beberapa aktivitas berjalan, lingkaran di tepi kapsul menunjukkan musik, timer, dan jumlah berkas yang ditampung.
+Aktifkan Jalankan saat login untuk menggunakan tugas login Windows tanpa penundaan tambahan. Windows menentukan urutan proses terhadap Explorer. Tekan Esc untuk melewati animasi pembuka. Izin notifikasi Windows diperlukan untuk membaca pengirim. Jika aplikasi tidak menyediakan ikon, ARS menampilkan inisial. Saat beberapa aktivitas berjalan, lingkaran di tepi kapsul menunjukkan musik, timer, dan jumlah berkas yang ditampung.
 
 ## Memperbarui ARS
 

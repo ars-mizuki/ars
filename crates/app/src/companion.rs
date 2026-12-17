@@ -95,15 +95,18 @@ pub fn launch(launcher: bool) {
         {
             return;
         }
-        let result = prepare(!launcher)
-            .and_then(|_| prepare(launcher))
-            .and_then(|path| {
-                Command::new(&path)
-                    .env("ARS_SHELL", std::env::current_exe()?)
-                    .env("ARS_SESSION", std::process::id().to_string())
-                    .current_dir(path.parent().unwrap())
-                    .spawn()
-            });
+        let result = (if launcher {
+            prepare(false).and_then(|_| prepare(true))
+        } else {
+            prepare(false)
+        })
+        .and_then(|path| {
+            Command::new(&path)
+                .env("ARS_SHELL", std::env::current_exe()?)
+                .env("ARS_SESSION", std::process::id().to_string())
+                .current_dir(path.parent().unwrap())
+                .spawn()
+        });
         match result {
             Ok(child) => {
                 if let Err(e) = attach(&child) {
@@ -152,15 +155,4 @@ pub fn shutdown() {
             std::thread::sleep(std::time::Duration::from_millis(25));
         }
     }
-}
-
-pub fn intro(island: bool) -> io::Result<Child> {
-    let path = prepare(true)?;
-    Command::new(path)
-        .arg("--boot")
-        .arg(if island { "island" } else { "shell" })
-        .env("ARS_SESSION", std::process::id().to_string())
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
 }
