@@ -67,7 +67,7 @@ jobs:
           foreach ($file in 'ARS.exe','Files/ARS Files.exe','Files/directlook.exe','Files/rustyfiles_dialog.dll') {
             if ((Get-FileHash "$dir/$file").Hash -ne (Get-FileHash "target/release/$file").Hash) { throw "Bad install $file" }
           }
-          if ((Get-Item "$dir/ARS.exe").VersionInfo.ProductVersion -notlike '10.0.0*') { throw "Incorrect shell version" }
+          if ((Get-Item "$dir/ARS.exe").VersionInfo.ProductVersion -notlike '10.0.1*') { throw "Incorrect shell version" }
           $probe = Start-Process "$dir/ARS.exe" -ArgumentList '--test-intro' -PassThru
           if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 0) { throw "Startup overlay failed" }
           Get-FileHash dist/ARS-Setup.exe | Format-List

@@ -150,6 +150,55 @@ fn noop_fg() {
     });
 }
 
+// Ask Explorer only for desktop list views. Never swallow icon clicks or
+// wait indefinitely on a stalled accessibility provider in the mouse hook.
+fn desktop_background(h: HWND, pt: windows::Win32::Foundation::POINT) -> bool {
+    use std::sync::mpsc::{self, SyncSender};
+    use windows::Win32::{
+        System::{Com::*, Variant::*},
+        UI::Accessibility::*,
+    };
+    let mut buf = [0u16; 64];
+    let n = unsafe { GetClassNameW(h, &mut buf) };
+    match String::from_utf16_lossy(&buf[..n.max(0) as usize]).as_str() {
+        "Progman" | "WorkerW" | "SHELLDLL_DefView" => return true,
+        "SysListView32" => {}
+        _ => return false,
+    }
+    type Query = (windows::Win32::Foundation::POINT, SyncSender<bool>);
+    static PROBE: std::sync::OnceLock<SyncSender<Query>> = std::sync::OnceLock::new();
+    let worker = PROBE.get_or_init(|| {
+        let (tx, rx) = mpsc::sync_channel::<Query>(1);
+        let _ = std::thread::Builder::new()
+            .name("desktop-hit".into())
+            .spawn(move || unsafe {
+                if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
+                    return;
+                }
+                for (point, reply) in rx {
+                    let mut obj = None;
+                    let mut child = VARIANT::default();
+                    let blank = AccessibleObjectFromPoint(point, &mut obj, &mut child).is_ok()
+                        && VariantToInt32(&child).ok() == Some(0)
+                        && obj
+                            .and_then(|a| a.get_accRole(&child).ok())
+                            .and_then(|v| VariantToInt32(&v).ok())
+                            .is_some_and(|role| {
+                                matches!(role as u32, ROLE_SYSTEM_LIST | ROLE_SYSTEM_CLIENT)
+                            });
+                    let _ = reply.send(blank);
+                }
+                CoUninitialize();
+            });
+        tx
+    });
+    let (reply, rx) = mpsc::sync_channel(1);
+    worker.try_send((pt, reply)).is_ok()
+        && rx
+            .recv_timeout(std::time::Duration::from_millis(75))
+            .unwrap_or(false)
+}
+
 unsafe extern "system" fn ll_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code >= 0 {
         let m = wp.0 as u32;
@@ -200,13 +249,14 @@ unsafe extern "system" fn ll_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                             if matches!(
                                 String::from_utf16_lossy(&buf[..n.max(0) as usize]).as_str(),
                                 "Progman" | "WorkerW"
-                            ) && PostMessageW(
-                                Some(HWND(ctl as *mut _)),
-                                DESKTOP_MENU,
-                                WPARAM(pt.x as usize),
-                                LPARAM(pt.y as isize),
-                            )
-                            .is_ok()
+                            ) && desktop_background(h, pt)
+                                && PostMessageW(
+                                    Some(HWND(ctl as *mut _)),
+                                    DESKTOP_MENU,
+                                    WPARAM(pt.x as usize),
+                                    LPARAM(pt.y as isize),
+                                )
+                                .is_ok()
                             {
                                 RIGHT.set(true);
                                 return LRESULT(1);
@@ -295,7 +345,7 @@ pub fn init(comp: &Compositor) -> windows_core::Result<()> {
 
 fn apply_prefs() {
     CUSTOM_DESK.store(
-        prefs::get().hide_desktop_icons && !prefs::get().windows_desktop_menu,
+        !prefs::get().windows_desktop_menu,
         std::sync::atomic::Ordering::Relaxed,
     );
     let want = prefs::get().menubar;
@@ -516,7 +566,11 @@ unsafe extern "system" fn ctl_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                         ("ARS Files", "ARS Files", Sym::Folder),
                         ("Cari di ARS", "Search ARS", Sym::Search),
                         ("Aplikasi", "Applications", Sym::Grid),
-                        ("Tampilkan ikon desktop", "Show desktop icons", Sym::Stage),
+                        if prefs::get().hide_desktop_icons {
+                            ("Tampilkan ikon desktop", "Show desktop icons", Sym::Stage)
+                        } else {
+                            ("Sembunyikan ikon desktop", "Hide desktop icons", Sym::Stage)
+                        },
                         ("Pengaturan layar", "Display settings", Sym::Sun),
                         ("Personalisasi", "Personalization", Sym::Control),
                         ("ARS Studio", "ARS Studio", Sym::Gear),
@@ -551,7 +605,7 @@ unsafe extern "system" fn ctl_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     1 => crate::files::open(),
                     2 => crate::spotlight::toggle(),
                     3 => crate::launchpad::toggle(),
-                    4 => prefs::update(|s| s.hide_desktop_icons = false),
+                    4 => prefs::update(|s| s.hide_desktop_icons = !s.hide_desktop_icons),
                     5 => launch::open("ms-settings:display"),
                     6 => launch::open("ms-settings:personalization"),
                     7 => {

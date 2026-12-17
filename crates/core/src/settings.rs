@@ -1674,3 +1674,19 @@ fn ars_options_roundtrip() {
     );
     assert_eq!(s, Settings::parse(&s.serialize()));
 }
+
+#[test]
+fn desktop_menu_switch_is_independent_of_icon_visibility() {
+    for hidden in [false, true] {
+        for windows in [false, true] {
+            let s = Settings {
+                hide_desktop_icons: hidden,
+                windows_desktop_menu: windows,
+                ..Settings::default()
+            };
+            let saved = Settings::parse(&s.serialize());
+            assert_eq!(saved.windows_desktop_menu, windows);
+            assert_eq!(saved.hide_desktop_icons, hidden);
+        }
+    }
+}

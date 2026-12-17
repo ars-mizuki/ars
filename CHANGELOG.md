@@ -1,3 +1,7 @@
+## 10.0.1
+
+Sakelar menu klik kanan ARS dapat dipakai saat ikon desktop terlihat maupun tersembunyi. Pilihan Windows 11 dan Classic tetap terpisah.
+
 ## 10.0.0
 
 - Tambahkan pilihan klik kanan klasik dan bawaan Windows 11, serta tampilkan Dock saat Search terbuka.
