@@ -79,6 +79,7 @@ struct Fx {
     surface: Surface,
     screen: (i32, i32),
     snap: Option<Snap>,
+    snapshot_input: Option<u32>,
     parked: Vec<Snap>,
     current: isize,
     sprite: Option<SpriteVisual>,
@@ -191,6 +192,7 @@ pub fn init(host: &Host) -> windows_core::Result<()> {
                 surface,
                 screen,
                 snap: None,
+                snapshot_input: None,
                 parked: Vec::new(),
                 current: 0,
                 sprite: None,
@@ -896,7 +898,25 @@ impl Fx {
         }
     }
 
-    fn capture_current(&mut self) {
+    fn capture_current(&mut self, periodic: bool) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+        let mut input = LASTINPUTINFO {
+            cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+            ..Default::default()
+        };
+        let stamp = unsafe { GetLastInputInfo(&mut input) }
+            .as_bool()
+            .then_some(input.dwTime);
+        // Periodic PrintWindow calls block the dispatcher for tens of milliseconds.
+        // Always take fresh snapshots on focus and move/size events.
+        if periodic
+            && (self.current != focus::foreground()
+                || (stamp.is_some()
+                    && stamp == self.snapshot_input
+                    && self.snap.as_ref().is_some_and(|s| s.hwnd == self.current)))
+        {
+            return;
+        }
         let h = self.current;
         if h == 0 || !enabled() || !eligible(h) || focus::is_minimized(h) || park::is_parked(h) {
             return;
@@ -922,6 +942,7 @@ impl Fx {
                     (t0.elapsed() - t_cap).as_millis()
                 ),
             );
+            self.snapshot_input = stamp;
             self.snap = Some(Snap {
                 hwnd: h,
                 rect: shot.rect,
@@ -1256,7 +1277,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 T_SHADOW_WATCH => fx.watch_shadow(),
                 T_OPEN_POLL => fx.poll_open(),
                 T_OPEN_END => fx.end_open(),
-                T_CAPTURE | T_REFRESH => fx.capture_current(),
+                T_CAPTURE | T_REFRESH => fx.capture_current(id == T_REFRESH),
                 T_HIDE => {
                     fx.hide_overlay();
                     fx.pending_restore = None;

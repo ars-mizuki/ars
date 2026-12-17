@@ -228,6 +228,7 @@ pub struct Dock {
     revealing: bool,
     search_open: bool,
     alerts: HashMap<isize, Instant>,
+    announced: HashSet<isize>,
     overlap: Overlap,
     grace: bool,
     edge_armed: bool,
@@ -496,6 +497,7 @@ impl Dock {
                 revealing: false,
                 search_open: false,
                 alerts: HashMap::new(),
+                announced: HashSet::new(),
                 overlap: Overlap::default(),
                 grace: false,
                 edge_armed: false,
@@ -2203,17 +2205,31 @@ impl Dock {
             .retain(|&h, t| h != fg && t.elapsed() < Duration::from_secs(30) && focus::is_alive(h));
         let mut active = false;
         let prefs = crate::prefs::get();
-        if self.shown && !prefs.reduce_motion && self.dragging.is_none() {
+        let mut reveal = false;
+        if !self.off
+            && !prefs.reduce_motion
+            && self.dragging.is_none()
+            && (self.shown || !self.overlap.fullscreen)
+        {
+            self.announced.retain(|h| {
+                self.alerts.contains_key(h)
+                    || (focus::is_alive(*h)
+                        && unsafe { IsHungAppWindow(HWND(*h as *mut _)).as_bool() })
+            });
             for (index, entry) in self.entries.iter().enumerate() {
                 let Entry::App(i) = entry else { continue };
                 let Some(item) = self.items.get(*i) else {
                     continue;
                 };
-                if item.hwnds.iter().any(|&h| {
+                if let Some(&h) = item.hwnds.iter().find(|&&h| {
                     needs_attention(h, fg, self.alerts.contains_key(&h), unsafe {
                         IsHungAppWindow(HWND(h as *mut _)).as_bool()
                     })
                 }) {
+                    reveal |= self.announced.insert(h) && !self.shown;
+                    if !self.shown {
+                        continue;
+                    }
                     active = true;
                     if let Some(view) = self.views.get(index) {
                         let _ = view.bounce(self.icon_y);
@@ -2221,10 +2237,18 @@ impl Dock {
                 }
             }
         }
+        if reveal {
+            // Show two bounces, then restore the normal auto-hide policy.
+            self.revealing = true;
+            self.update_visibility();
+            timer(self.hwnd, TIMER_REVEAL, 2300);
+        }
         timer(
             self.hwnd,
             TIMER_ALERT,
-            if active {
+            if reveal {
+                250
+            } else if active {
                 1000
             } else if prefs.performance == 0 {
                 5000
@@ -2356,6 +2380,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     }
                     2 | 4 | 0x8004 => {
                         d.alerts.remove(&lp.0);
+                        d.announced.remove(&lp.0);
                     }
                     _ => {}
                 });

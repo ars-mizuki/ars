@@ -29,7 +29,7 @@ jobs:
       - name: Check file manager source identity
         id: files
         run: |
-          if ((git rev-parse HEAD:vendor/files-ui) -eq 'dd552b7d9d3816e356bbd599a6f9fa8e3fb046d2') {
+          if ((git rev-parse HEAD:vendor/files-ui) -eq 'f4a0af3a39324c46011bffe731b7658e555dec53') {
             "reuse=true" >> $env:GITHUB_OUTPUT
           }
       - uses: actions/download-artifact@v5
@@ -37,17 +37,17 @@ jobs:
         continue-on-error: true
         id: fetch
         with:
-          name: ARS-Windows-x64
-          run-id: 49832620544
+          name: ARS-Files
+          run-id: 49993151940
           github-token: ${{ github.token }}
           path: previous
       - name: Verify unchanged GPUI binaries
         if: steps.fetch.outcome == 'success'
         run: |
-          $zip = "previous/ARS-0.7.1-win-x64.zip"
-          if ((Get-FileHash $zip).Hash -ne "d2447cd20bd398d7a844a0342bdd5654cd640f4c17da7409685ab1880f93668c") { throw "Unexpected archive" }
+          $zip = "previous/files.zip"
+          if ((Get-FileHash $zip).Hash -ne "d1c3571342c5a053bb12b8ed11b2af0aa04b663eacaa480c01019ce0e95dcda4") { throw "Unexpected archive" }
           Expand-Archive $zip previous/unpacked
-          "ARS_VERIFIED_FILES=$PWD/previous/unpacked/Files" >> $env:GITHUB_ENV
+          "ARS_VERIFIED_FILES=$PWD/previous/unpacked" >> $env:GITHUB_ENV
       - name: Test file manager core
         working-directory: vendor/files-ui
         run: cargo test --locked -p rf-core --lib
@@ -71,8 +71,14 @@ jobs:
           $probe = Start-Process "$dir/ARS.exe" -ArgumentList '--test-intro' -PassThru
           if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 0) { throw "Startup overlay failed" }
           Get-FileHash dist/ARS-Setup.exe | Format-List
+      - name: Sample installed shell idle
+        run: ./installer/measure-idle.ps1 -Exe "$env:RUNNER_TEMP/ARS Smoke/ARS.exe" -Report dist/idle.json
+      - name: Show and hide Search with Dock
+        run: ./installer/check-search.ps1 -Exe "$env:RUNNER_TEMP/ARS Smoke/ARS.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: ARS-Windows-x64
           path: dist/*
           if-no-files-found: error
+      - name: Repeat ARS Files launch and compare window handles
+        run: ./installer/check-files-window.ps1 -Shell "$env:RUNNER_TEMP/ARS Smoke/ARS.exe"

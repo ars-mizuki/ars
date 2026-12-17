@@ -1,5 +1,11 @@
 # Laporan pengukuran ARS
 
+## ARS 10.0.0
+
+Workflow Windows mengukur hasil instalasi menggunakan `installer/measure-idle.ps1`. Buka `idle.json` pada artefak ARS-Windows-x64 untuk data mentah, hash executable, rata-rata serta puncak. Sampel awal pengembangan (run 49994089182, sebelum cache latar dan optimasi tangkapan jendela) mencatat CPU rata-rata 1,04% dengan puncak 3,51%, dan working set rata-rata 80,98 MB dengan puncak 82,89 MB.
+
+Pengujian di Windows Server 2025 menggunakan konfigurasi shell baru, Island aktif, penjaga taskbar aktif dan ARS Files tertutup. Timer keluar otomatis melewati pembuka dan pertanyaan pertama. Setelah 30 detik pemanasan, 30 interval sekitar dua detik mengukur waktu CPU gabungan dibagi waktu nyata dan jumlah prosesor logis. Working set dijumlahkan lintas proses dalam MB desimal, sehingga halaman bersama bisa dihitung lebih dari sekali. Puncak CPU merupakan rata-rata interval tertinggi. Hasil tidak menjamin batas di Windows 11, saat pemutaran media, atau saat membuka ARS Files.
+
 ## Verifikasi ARS 0.7.0
 
 Pemeriksaan format, cargo check dan Clippy berhasil dengan peringatan. Di Wine, 394 tes lulus dan 2 diabaikan, termasuk 63 tes lulus pada mesin berkas. Pengujian mencakup enumerasi Win32, riwayat, pengurutan, filter ekstensi, pola pencarian dan pembatalan. Dock dan Quick Search dengan Windows Composition perlu diuji di Windows 11 asli. Belum ada pengukuran performa baru.
