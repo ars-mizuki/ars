@@ -540,9 +540,9 @@ partial class Island : Form
             nextConfig=now.AddMilliseconds(650);
             LoadConfig(); LoadStyle();
         }
-        Housekeeping();
+        if (open || tRun || now>=nextSystem) Housekeeping();
         if(now>=nextSystem){
-        nextSystem=now.AddMilliseconds(350);
+        nextSystem=now.AddMilliseconds(400);
         bool plug = Plugged();
         if (plug != charging) { charging = plug; notifyUntil = DateTime.Now.AddSeconds(3); }
         bool full = Fullscreen();
@@ -765,7 +765,7 @@ partial class Island : Form
         if(frameHandle!=IntPtr.Zero){DeleteObject(frameHandle);frameHandle=IntPtr.Zero;}
     }
     protected override void OnFormClosed(FormClosedEventArgs e){
-        timer.Stop(); FreeFrame(); base.OnFormClosed(e);
+        timer.Stop(); ClearIdleGlass(); FreeFrame(); base.OnFormClosed(e);
     }
     Bitmap FrameBuffer(){
         if(frame!=null && frame.Width==Width && frame.Height==Height)return frame;

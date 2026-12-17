@@ -85,6 +85,25 @@ fn attach(child: &Child) -> windows::core::Result<()> {
         AssignProcessToJobObject(HANDLE(job.as_raw_handle()), HANDLE(child.as_raw_handle()))
     }
 }
+// The existing editor may contain unsaved changes. Ask it to switch pages.
+unsafe extern "system" fn activate_editor(h: HWND, target: LPARAM) -> windows::core::BOOL {
+    let mut pid = 0;
+    GetWindowThreadProcessId(h, Some(&mut pid));
+    if pid as isize == target.0 >> 1 && GetWindowTextLengthW(h) > 0 {
+        let mut title = [0u16; 40];
+        let n = GetWindowTextW(h, &mut title) as usize;
+        if String::from_utf16_lossy(&title[..n]) == "ARS · Studio Island" {
+            let _ = PostMessageW(
+                Some(h),
+                WM_APP + 333,
+                WPARAM((target.0 & 1) as usize),
+                LPARAM(0),
+            );
+            return false.into();
+        }
+    }
+    true.into()
+}
 pub fn customize() {
     spawn(true, true)
 }
@@ -99,6 +118,14 @@ fn spawn(launcher: bool, customize: bool) {
             .as_mut()
             .is_some_and(|c| matches!(c.try_wait(), Ok(None)))
         {
+            if launcher {
+                if let Some(child) = slot {
+                    let request = ((child.id() as isize) << 1) | (customize as isize);
+                    unsafe {
+                        let _ = EnumWindows(Some(activate_editor), LPARAM(request));
+                    }
+                }
+            }
             return;
         }
         let result = (if launcher {

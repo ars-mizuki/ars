@@ -2,7 +2,14 @@
 
 ![Logo ARS](assets/ARS.png)
 
-Shell desktop eksperimental untuk Windows 11 x64. ARS mengembangkan ABRA 0.6.1 dengan Dock, Menu Bar, Control Center, widget, pencarian, dan pengalih aplikasi dari proyek asli. Kode shell menggunakan Rust, Win32, WinRT, dan Windows Composition. Dynamic Island bawaan adalah **DynamicCyae v6_0** dari arsip pengguna, dijalankan sebagai program C# WinForms terpisah dengan modifikasi untuk ARS 8.
+Shell desktop eksperimental untuk Windows 11 x64. ARS mengembangkan ABRA 0.6.1 dengan Dock, Menu Bar, Control Center, widget, pencarian, dan pengalih aplikasi dari proyek asli. Kode shell menggunakan Rust, Win32, WinRT, dan Windows Composition. Dynamic Island bawaan adalah **DynamicCyae v6_0** dari arsip pengguna, dijalankan sebagai program C# WinForms terpisah dengan modifikasi untuk ARS 10.
+
+## ARS 10
+
+- **Settings → Umum → Klik kanan desktop**. Pilih **Classic** atau **Windows 11**, lalu mulai ulang Windows Explorer dari Task Manager atau keluar dan masuk akun Windows. ARS hanya mengubah nilai default kosong di `HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32`. Pilihan ini tetap berlaku setelah keluar dari ARS. Pulihkan melalui **Windows 11** sebelum mencopot ARS. Dukungan menu klasik bergantung pada versi Explorer. Pilihan **ARS** memakai menu ARS saat ikon desktop disembunyikan.
+- **Tombol Windows** membuka Search dan menampilkan Dock selama pencarian aktif. Aktifkan Dock dan pintasan Windows untuk Search. Aplikasi yang meminta perhatian atau terdeteksi macet memicu pantulan ikon, kecuali saat gerakan dikurangi. Sinyal yang dipakai adalah HSHELL_FLASH dan IsHungAppWindow. Warna merah pada indikator progres aplikasi saja belum tentu memicu pantulan.
+- **Settings → ARS Drop → Teks, font & ukuran Island**. Isi hingga 18 karakter, atur font, ukuran, warna, siklus 12–60 detik dan visibilitas, lalu klik Simpan. Aktifkan DynamicCyae untuk melihat hasilnya ketika Island sedang menganggur. Pengaturan ini terpisah dari layanan transfer.
+- **ARS Files** memakai kembali jendela browser dan tab folder saat diluncurkan ulang. Dialog buka/simpan dan perintah eksplisit jendela baru tetap terpisah. Indeks nama berkas latar nonaktif secara bawaan untuk profil baru. Perubahan ini berlaku pada ARS Files. Explorer bawaan tetap tersedia.
 
 ## ARS 8.0
 

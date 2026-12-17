@@ -63,6 +63,18 @@ partial class Island
         catch { }
     }
 
+    // Idle eye and label animation share the same glass until its source changes.
+    TextureBrush idleGlass;
+    RectangleF idleGlassBounds;
+    DateTime idleGlassGrab;
+    float idleGlassStrength;
+    bool idleGlassEnabled;
+
+    void ClearIdleGlass()
+    {
+        if (idleGlass != null) { idleGlass.Dispose(); idleGlass = null; }
+    }
+
     void Backdrop(Graphics g, GraphicsPath path, RectangleF r, Media m)
     {
         Grab();
@@ -77,29 +89,43 @@ partial class Island
         }
         fade = Math.Min(1, fade + 0.08f);
         accent = art == null ? Color.FromArgb(120, 190, 255) : m.Accent;
-        int bw = Math.Max(1, (int)r.Width), bh = Math.Max(1, (int)r.Height);
-        using (Bitmap bg = new Bitmap(bw, bh, PixelFormat.Format32bppPArgb))
-        {
-            using (Graphics b = Graphics.FromImage(bg))
+        bool cache = !open && !helloOn && m == null && fade >= 1 && r.Height <= 56;
+        if (cache && idleGlass != null && idleGlassBounds == r && idleGlassGrab == grabbed
+            && idleGlassStrength == glassK && idleGlassEnabled == glass)
+            g.FillPath(idleGlass, path);
+        else {
+            ClearIdleGlass();
+            int bw = Math.Max(1, (int)r.Width), bh = Math.Max(1, (int)r.Height);
+            using (Bitmap bg = new Bitmap(bw, bh, PixelFormat.Format32bppPArgb))
             {
-                b.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                if (glass && behind != null) Stretch(b, behind, new RectangleF(-r.X, -r.Y, W, H), 1);
-                double t = Environment.TickCount / 2400.0;
-                float side = bw * 1.3f;
-                RectangleF cover = new RectangleF((bw - side) / 2 + (float)Math.Sin(t) * 40, (bh - side) / 2 + (float)Math.Cos(t) * 40, side, side);
-                float artA = 0.30f + 0.65f * colorK;      // makin tinggi, warna album makin kelihatan
-                if (artOld != null && fade < 1) Stretch(b, artOld, cover, artA * (1 - fade));
-                if (artBlur != null) Stretch(b, artBlur, cover, artA * fade);
-                int baseTint = glass ? (int)(235 - 130 * glassK) : 242;     // makin kuat kaca, makin tembus
-                int tintA = art == null ? (glass ? Math.Min(250, baseTint + 38) : 242) : Math.Max(30, baseTint - (int)(85 * colorK));
-                using (var tint = new SolidBrush(Color.FromArgb(tintA, 10, 11, 14))) b.FillRectangle(tint, 0, 0, bw, bh);
-                if (art != null) using (var wash = new SolidBrush(Color.FromArgb((int)(46 * colorK), m.Accent))) b.FillRectangle(wash, 0, 0, bw, bh);
-                using (var shine = new LinearGradientBrush(new Rectangle(0, 0, bw, bh), Color.FromArgb((int)(12 + 34 * glassK), 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 75f)) b.FillRectangle(shine, 0, 0, bw, bh);
-            }
-            using (TextureBrush tb = new TextureBrush(bg, WrapMode.Clamp))
-            {
-                tb.TranslateTransform(r.X, r.Y);
-                g.FillPath(tb, path);
+                using (Graphics b = Graphics.FromImage(bg))
+                {
+                    b.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    if (glass && behind != null) Stretch(b, behind, new RectangleF(-r.X, -r.Y, W, H), 1);
+                    double t = Environment.TickCount / 2400.0;
+                    float side = bw * 1.3f;
+                    RectangleF cover = new RectangleF((bw - side) / 2 + (float)Math.Sin(t) * 40, (bh - side) / 2 + (float)Math.Cos(t) * 40, side, side);
+                    float artA = 0.30f + 0.65f * colorK;      // makin tinggi, warna album makin kelihatan
+                    if (artOld != null && fade < 1) Stretch(b, artOld, cover, artA * (1 - fade));
+                    if (artBlur != null) Stretch(b, artBlur, cover, artA * fade);
+                    int baseTint = glass ? (int)(235 - 130 * glassK) : 242;     // makin kuat kaca, makin tembus
+                    int tintA = art == null ? (glass ? Math.Min(250, baseTint + 38) : 242) : Math.Max(30, baseTint - (int)(85 * colorK));
+                    using (var tint = new SolidBrush(Color.FromArgb(tintA, 10, 11, 14))) b.FillRectangle(tint, 0, 0, bw, bh);
+                    if (art != null) using (var wash = new SolidBrush(Color.FromArgb((int)(46 * colorK), m.Accent))) b.FillRectangle(wash, 0, 0, bw, bh);
+                    using (var shine = new LinearGradientBrush(new Rectangle(0, 0, bw, bh), Color.FromArgb((int)(12 + 34 * glassK), 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 75f)) b.FillRectangle(shine, 0, 0, bw, bh);
+                }
+                using (TextureBrush tb = new TextureBrush(bg, WrapMode.Clamp))
+                {
+                    tb.TranslateTransform(r.X, r.Y);
+                    g.FillPath(tb, path);
+                    if (cache) {
+                        idleGlass = (TextureBrush)tb.Clone();
+                        idleGlassBounds = r;
+                        idleGlassGrab = grabbed;
+                        idleGlassStrength = glassK;
+                        idleGlassEnabled = glass;
+                    }
+                }
             }
         }
         using (Pen rim = new Pen(Color.FromArgb((int)(22 + 36 * glassK), 255, 255, 255), 1f)) g.DrawPath(rim, path);

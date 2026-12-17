@@ -1,3 +1,12 @@
+## 10.0.0
+
+- Tambahkan pilihan klik kanan klasik dan bawaan Windows 11, serta tampilkan Dock saat Search terbuka.
+- Tampilkan pantulan untuk aplikasi yang meminta perhatian atau tidak merespons.
+- Tambahkan editor teks Dynamic Island di ARS Drop, pratinjau, pengaturan siklus dan warna.
+- Gunakan kembali buffer gambar Island dan lewati penggambaran ulang saat ekspresi tidak berubah.
+- Perbarui palet ARS Files, gunakan kembali jendela dan tab saat diluncurkan ulang, serta jadikan indeks latar opsional.
+- Tambahkan uji registry terisolasi dan pengukuran proses idle di Windows.
+
 ## 8.0.1
 
 Layar pembuka Win32 dimulai sebelum inisialisasi shell, dengan pemuatan island secara paralel dan transisi berdasarkan kesiapan UI. Installer mendaftarkan tugas login tanpa jeda bila autostart dipilih.

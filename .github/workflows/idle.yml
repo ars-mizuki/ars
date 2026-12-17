@@ -14,4 +14,5 @@ jobs:
         with:
           name: idle
           path: idle.json
+      - run: ./installer/check-search.ps1
       - run: cargo test --workspace --locked

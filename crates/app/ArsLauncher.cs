@@ -51,6 +51,18 @@ class ArsLauncher : Form
     Panel rail = new Panel();
     static readonly Color Surface = Color.FromArgb(23, 31, 47);
 
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x8000 + 333 && pages.Count == 6)
+        {
+            if (m.WParam.ToInt64() == 1) ActivatePage(5);
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
     void ActivatePage(int index)
     {
         for (int i=0; i<pages.Count; i++)
@@ -431,7 +443,20 @@ class ArsLauncher : Form
             foreach (Opt o in opts) rows.Add(o.Key + "=" + o.Get());
             rows.Add("putar=" + stamp);
             Directory.CreateDirectory(dir);
-            File.WriteAllLines(Path.Combine(dir, "tampilan.txt"), rows.ToArray(), System.Text.Encoding.UTF8);
+            string file = Path.Combine(dir, "tampilan.txt");
+            // Keep settings written by the Island's own context menu.
+            if (File.Exists(file)) {
+                foreach (string line in File.ReadAllLines(file, System.Text.Encoding.UTF8)) {
+                    int i = line.IndexOf('=');
+                    if (i < 1) continue;
+                    string key = line.Substring(0, i);
+                    if (key != "putar" && !opts.Exists(delegate(Opt o) { return o.Key == key; })) rows.Add(line);
+                }
+            }
+            string temp = file + ".new";
+            File.WriteAllLines(temp, rows.ToArray(), System.Text.Encoding.UTF8);
+            if (File.Exists(file)) File.Replace(temp, file, null);
+            else File.Move(temp,file);
             status.Text = "Perubahan tersimpan";
             if (Process.GetProcessesByName("DynamicCyae").Length == 0) StartIsland();
         }
