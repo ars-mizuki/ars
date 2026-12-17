@@ -1759,7 +1759,7 @@ impl Default for Settings {
             sidebar_rail: false,
             sidebar_width: DEFAULT_SIDEBAR_WIDTH,
             sidebar_text_percent: 0,
-            sidebar_compact: false,
+            sidebar_compact: true,
             sidebar_medium: false,
             sidebar_extra_compact: false,
             explorer_sidebar_width: None,
@@ -1799,7 +1799,7 @@ impl Default for Settings {
             accent_color: String::new(),
             open_rules: Vec::new(),
             open_packaged_alone: false,
-            run_in_background: true,
+            run_in_background: false,
             show_perf_info: false,
             notify_long_ops: true,
             sound_long_ops: false,
@@ -1866,7 +1866,7 @@ impl Default for Settings {
             menu_material: MenuMaterial::default(),
             compact_window: false,
             explorer_metrics: false,
-            compact_menus: false,
+            compact_menus: true,
             commandbar_over_list: false,
             commandbar_on_home: false,
             commandbar_on_home_explorer_look: true,
@@ -1882,7 +1882,7 @@ impl Default for Settings {
             thumb_app_badge: false,
             props_size: None,
             app_icon: None,
-            backdrop: BackdropPref::Mica,
+            backdrop: BackdropPref::MicaAlt,
             solid_cleartype: false,
             tint: None,
             background_image: None,
@@ -1961,7 +1961,7 @@ impl Default for Settings {
             copy_speed_limit: 0,
             status_clear_hours: 0,
             transfer_progress: TransferProgress::StatusBar,
-            thumb_cache_mb: None,
+            thumb_cache_mb: Some(32),
             thumb_disk_cache: true,
             thumb_disk_mb: None,
             show_libraries: false,
@@ -1989,7 +1989,7 @@ impl Default for Settings {
             archives_open_in: ArchiveOpen::Here,
             open_after_extract: false,
             search_index: true,
-            name_index: true,
+            name_index: false,
             index_excluded: Vec::new(),
             index_hard_drives: false,
             index_drives: Vec::new(),
@@ -2467,6 +2467,7 @@ impl Settings {
 
     /// Brings settings written by older versions up to date.
     fn migrate(&mut self) {
+        self.launch_in_new_window = false;
         // older files: "restore_session = false" means "start with a new tab"
         if !self.restore_session && self.startup == StartupPref::Continue {
             self.startup = StartupPref::NewTab;

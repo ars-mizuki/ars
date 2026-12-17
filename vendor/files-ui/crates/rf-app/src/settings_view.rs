@@ -1234,7 +1234,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 // "How rustyfiles runs" stands above General's sub-pages: the choice people ask about most (`run_mode`)
                 if at.cat == nav::Cat::General {
                     cards.insert(0, run_mode_card(p, &s));
-                    cards.insert(1, launch_window_card(p, &s));
+
                 }
                 (cat_name.to_string(), cards)
             }
@@ -1589,24 +1589,6 @@ fn ask_shell_on(guard: std::path::PathBuf, window: &mut Window, cx: &mut App, th
         }
     })
     .detach();
-}
-
-/// Where a folder opened from outside goes (`launch_in_new_window`), under "How rustyfiles runs" at the top of General. It was a switch
-/// in the Tabs part ("Open folders from other programs in a new window") that people asking on Discord and GitHub could not find.
-fn launch_window_card(p: &Palette, s: &Settings) -> AnyElement {
-    card(
-        p,
-        L::AppWindow,
-        t!("Başka yerden açılan klasörler"),
-        Some(t!("Win+E, masaüstü, Explorer'ın yerine açılan klasörler ve diğer programlar: açık pencerede yeni bir sekmede ya da kendi penceresinde açılır.")),
-        dropdown(
-            "launch-newwin",
-            p,
-            s.launch_in_new_window,
-            vec![(false, t!("Yeni sekmede").to_string()), (true, t!("Yeni pencerede").to_string())],
-            |s, v| s.launch_in_new_window = v,
-        ),
-    )
 }
 
 /// The name of a mode of [`run_mode_card`].
@@ -5350,7 +5332,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     out.extend(vec![
         // (also at the top of General's own page, above its sub-pages; here the search finds it)
         run_mode_card(p, s),
-        launch_window_card(p, s),
+
         card(
             p,
             L::Power,

@@ -988,7 +988,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
         return true;
     }
     crate::shell::desktop::open::mark("main: the line to open a place arrived");
-    let (msg, ours) = match msg.strip_prefix(SELECT_TAB_PREFIX) {
+    let (msg, _ours) = match msg.strip_prefix(SELECT_TAB_PREFIX) {
         Some(file) => (format!("{SELECT_PREFIX}{file}"), true),
         None => (msg, false),
     };
@@ -997,12 +997,9 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
     if let Location::Path(p) = &loc {
         crate::launch_prefetch::start(p);
     }
-    // (with "open folders from other programs in a new window" on, no window takes it as a tab: issue 77)
-    let list = if cx.global::<crate::settings::Settings>().launch_in_new_window && !ours {
-        Vec::new()
-    } else {
-        cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default()
-    };
+    // A normal launch focuses the last browser, preserving the current tab.
+    let focus_only = msg.trim().is_empty() || msg.trim() == WIN_E_ARG;
+    let list = cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default();
     for (handle, ws) in list.into_iter().rev() {
         let Some(ws) = ws.upgrade() else { continue };
         // an Open/Save picker is another app's dialog: a launch never becomes one of its tabs
@@ -1013,7 +1010,15 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
         let (target, sel) = (loc.clone(), select.clone());
         let ok = handle
             .update(cx, |_, window, cx| {
-                ws.update(cx, |w, cx| w.open_tab_selecting(target, sel, window, cx));
+                if !focus_only {
+                    ws.update(cx, |w, cx| {
+                        if sel.is_none() && let Some(ix) = w.tab_showing(&target, cx) {
+                            w.activate(ix, window, cx);
+                        } else {
+                            w.open_tab_selecting(target, sel, window, cx);
+                        }
+                    });
+                }
                 // In front, as Explorer's window comes: the request comes from another program (Win+E caught by the dock, the
                 // desktop, a download manager), so this program is not the one in front and a plain request to come forward was
                 // refused (issue 379). The switcher's way to the front tries harder and flashes the button at worst.

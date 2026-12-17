@@ -1,0 +1,28 @@
+name: ARS Files Windows
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  files:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build GPUI and helpers
+        working-directory: vendor/files-ui
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: |
+          cargo build --release --locked -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate
+          if ($LASTEXITCODE) { throw 'GPUI failed' }
+          mkdir bundle
+          Copy-Item target/release/rustyfiles.exe 'bundle/ARS Files.exe'
+          foreach ($f in 'directlook.exe','rustyfiles-shellguard.exe','rustyfiles-elevated.exe','rustyfiles_dialog.dll') { Copy-Item "target/release/$f" bundle }
+          Compress-Archive bundle/* files.zip
+          Get-FileHash files.zip | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARS-Files
+          path: vendor/files-ui/files.zip
+          if-no-files-found: error

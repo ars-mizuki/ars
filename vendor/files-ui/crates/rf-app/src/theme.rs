@@ -111,10 +111,10 @@ impl Palette {
         let accent = system_accent().map(|a| a.dark1()).unwrap_or(0x005FB8);
         Self {
             dark: false,
-            window_bg: hexa(0xF3F3F3, 0.30),
+            window_bg: hexa(0xe9f2ff, 0.42),
             titlebar_bg: hexa(0xEBEBEB, 0.0),
-            sidebar_bg: hexa(0xFFFFFF, 0.0),
-            content_bg: hexa(0xFFFFFF, 0.50),
+            sidebar_bg: hexa(0xd4e5ff, 0.23),
+            content_bg: hexa(0xf9fcff, 0.68),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
             card_bg: hex(0xF9F9F9),
@@ -128,11 +128,11 @@ impl Palette {
             text_tertiary: hexa(0x000000, 0.45),
             accent: hex(accent),
             accent_text: hex(0xFFFFFF),
-            hover: hexa(0x000000, 0.04),
+            hover: hexa(accent, 0.065),
             pressed: hexa(0x000000, 0.07),
-            selection: hexa(0x000000, 0.06),
+            selection: hexa(accent, 0.13),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.70),
+            tab_active: hexa(0xffffff, 0.89),
             danger: hex(0xC42B1C),
             liquid: false,
         }
@@ -171,15 +171,15 @@ impl Palette {
             dark: true,
             // a neutral wash over Mica: keeps its depth but tames a strongly colored wallpaper
             // (a red desktop made the whole window look red)
-            window_bg: hexa(0x202020, 0.40),
+            window_bg: hexa(0x101827, 0.58),
             titlebar_bg: hexa(0x1C1C1C, 0.0),
-            sidebar_bg: hexa(0x000000, 0.0),
+            sidebar_bg: hexa(0x152846, 0.29),
             // darker than Fluent's LayerFill (#3A3A3A 30%), close to Explorer's content pane
             // (~#1B1B1B over Mica): calmer, less desktop tint behind the files
-            content_bg: hexa(0x141414, 0.45),
+            content_bg: hexa(0x090f1b, 0.55),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0x2C2C2C),
+            card_bg: hexa(0x202c42, 0.93),
             bar_bg: hexa(0x2C2C2C, 0.0),
             tile_bg: hexa(0xFFFFFF, 0.0512),
             tile_hover: hexa(0xFFFFFF, 0.0837),
@@ -191,11 +191,11 @@ impl Palette {
             accent: hex(accent),
             // Fluent: text on a light accent fill is dark
             accent_text: hexa(0x000000, 0.90),
-            hover: hexa(0xFFFFFF, 0.06),
+            hover: hexa(accent, 0.08),
             pressed: hexa(0xFFFFFF, 0.10),
-            selection: hexa(0xFFFFFF, 0.085),
+            selection: hexa(accent, 0.18),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.06),
+            tab_active: hexa(0x98cfff, 0.14),
             danger: hex(0xFF99A4),
             liquid: false,
         }
