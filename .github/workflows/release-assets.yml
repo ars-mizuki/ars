@@ -1,0 +1,45 @@
+name: Attach verified Windows packages to draft
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        type: string
+        required: true
+      draft_id:
+        type: string
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_ID: ${{ inputs.run_id }}
+      DRAFT_ID: ${{ inputs.draft_id }}
+    steps:
+      - name: Match the draft to a successful build of main
+        run: |
+          set -eu
+          [[ "$BUILD_ID" =~ ^[0-9]+$ && "$DRAFT_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_ID" >run.json
+          gh api "repos/$GH_REPO/releases/$DRAFT_ID" >draft.json
+          jq -e '.conclusion=="success" and .head_branch=="main" and .path==".github/workflows/windows.yml"' run.json
+          jq -e --arg commit "$(jq -r .head_sha run.json)" '.draft and .target_commitish==$commit and (.tag_name | test("^v[0-9]+[.][0-9]+[.][0-9]+$")) and (.assets|length==0)' draft.json
+      - uses: actions/download-artifact@v5
+        with:
+          name: ARS-Windows-x64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: bundle
+      - name: Attach without publishing
+        run: |
+          set -eu
+          tag=$(jq -r .tag_name draft.json)
+          jq -r .body draft.json >bundle/BENCHMARK.md
+          cd bundle
+          sha256sum ARS-Setup.exe "ARS-${tag#v}-win-x64.zip" ARS-source.zip idle.json >SHA256SUMS.txt
+          gh release upload "$tag" ARS-Setup.exe "ARS-${tag#v}-win-x64.zip" ARS-source.zip idle.json SHA256SUMS.txt BENCHMARK.md
