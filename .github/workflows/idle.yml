@@ -1,0 +1,17 @@
+name: Idle benchmark
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  idle:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked
+      - run: ./installer/measure-idle.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idle
+          path: idle.json
+      - run: cargo test --workspace --locked

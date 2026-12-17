@@ -118,6 +118,8 @@ enum Action {
     NotificationSettings,
     Profile(u8),
     Engine(bool),
+    DesktopMenu(u8),
+    IslandText,
     Creator,
     Launcher,
     Share,
@@ -1766,6 +1768,25 @@ impl Win {
                             s.takeover,
                             Action::Takeover,
                         ),
+                        RowDef::Seg(
+                            if s.lang == Lang::Id {
+                                "Klik kanan desktop"
+                            } else {
+                                "Desktop menu"
+                            },
+                            vec![
+                                ("ARS", Action::DesktopMenu(0)),
+                                ("Windows 11", Action::DesktopMenu(1)),
+                                ("Classic", Action::DesktopMenu(2)),
+                            ],
+                            if !s.windows_desktop_menu && s.hide_desktop_icons {
+                                0
+                            } else if crate::context_menu::classic() {
+                                2
+                            } else {
+                                1
+                            },
+                        ),
                         RowDef::Toggle(
                             prefs::tr("Sembunyikan ikon desktop saat ARS berjalan"),
                             s.hide_desktop_icons,
@@ -2451,7 +2472,19 @@ impl Win {
                 ],
             )],
             10 => {
-                let mut rows = vec![RowDef::Toggle("ARS Drop", s.notch_send, Action::NotchSend)];
+                let mut rows = vec![
+                    RowDef::Toggle("ARS Drop", s.notch_send, Action::NotchSend),
+                    RowDef::Pick(
+                        if s.lang == Lang::Id {
+                            "Teks, font & ukuran Island"
+                        } else {
+                            "Island text, font & size"
+                        },
+                        prefs::tr("Buka").into(),
+                        Action::IslandText,
+                    ),
+                    RowDef::Pick("Dynamic Island", prefs::tr("Buka").into(), Action::Tab(2)),
+                ];
                 if s.notch_send {
                     rows.push(RowDef::Pick(
                         "QR · Wi-Fi",
@@ -3434,6 +3467,27 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 }
                 Some(Action::NotchSend) => prefs::update(|s| s.notch_send = !s.notch_send),
                 Some(Action::LyricsOnline) => prefs::update(|s| s.lyrics_online = !s.lyrics_online),
+                Some(Action::DesktopMenu(n)) => {
+                    if n == 0 {
+                        prefs::update(|s| s.windows_desktop_menu = false);
+                        if !prefs::get().hide_desktop_icons {
+                            crate::mainwin::balloon(
+                                "ARS",
+                                "Aktifkan Sembunyikan ikon desktop untuk memakai menu ARS.",
+                            );
+                        }
+                    } else {
+                        match crate::context_menu::set(n == 2) {
+                            Ok(()) => {
+                                prefs::update(|s| s.windows_desktop_menu = true);
+                                crate::mainwin::balloon("ARS","Restart Windows Explorer atau masuk ulang untuk menerapkan menu.");
+                            }
+                            Err(e) => crate::mainwin::balloon("ARS", &e),
+                        }
+                    }
+                    with_win(|w| w.render());
+                }
+                Some(Action::IslandText) => crate::companion::customize(),
                 Some(Action::Files) => crate::files::open(),
                 Some(Action::NotificationSettings) => {
                     nacre_platform::launch::open("ms-settings:notifications")

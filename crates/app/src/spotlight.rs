@@ -453,6 +453,7 @@ pub fn toggle_mode(mode: Mode) {
     match create(&comp, mode) {
         Ok(s) => {
             SPOT.with(|c| *c.borrow_mut() = Some(s));
+            crate::dock::search_visible(mode == Mode::Search);
             with_spot(|s| {
                 s.reset_state(mode);
                 s.render();
@@ -476,6 +477,7 @@ pub fn toggle_mode(mode: Mode) {
 pub fn close() {
     let s = SPOT.with(|c| c.borrow_mut().take());
     if let Some(s) = s {
+        crate::dock::search_visible(false);
         finish_closing();
         let root = s.popup.root().clone();
         let _ = crate::motion::scalar(&s.comp, &root, "Opacity", 1.0, 0.0, 90);
@@ -739,6 +741,7 @@ impl Spot {
     }
 
     fn set_mode(&mut self, mode: Mode) {
+        crate::dock::search_visible(mode == Mode::Search);
         if mode == Mode::Apps {
             self.morphing = false;
             unsafe {

@@ -46,7 +46,7 @@ partial class Island
 
     void Grab()
     {
-        if (!glass || (DateTime.Now - grabbed).TotalMilliseconds < 120) return;
+        if (!glass || (DateTime.Now - grabbed).TotalMilliseconds < (open ? 180 : 3000)) return;
         grabbed = DateTime.Now;
         try
         {
@@ -70,6 +70,7 @@ partial class Island
         if (art != artSource)
         {
             artSource = art;
+            if(artOld!=null)artOld.Dispose();
             artOld = artBlur;
             artBlur = art == null ? null : Shrink(art, 10, 10);
             fade = 0;

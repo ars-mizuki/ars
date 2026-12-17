@@ -91,6 +91,13 @@ partial class Island
     void ApplyStyle()
     {
         string v;
+        badgeText=sv.TryGetValue("badgetext",out v) && !String.IsNullOrWhiteSpace(v) ? v.Trim() : "ARS";
+        if(!sv.ContainsKey("badgetext") && !String.IsNullOrWhiteSpace(nameText))badgeText=nameText;
+        badgeFace=sv.TryGetValue("badgeface",out v) && !String.IsNullOrWhiteSpace(v) ? v : "Segoe UI";
+        badgeSize=Num("badgesize",18,10,26);
+        badgeCycle=Num("badgecycle",34,12,60);
+        badgeEnabled=!sv.TryGetValue("badgevisible",out v) || v=="1";
+        if(sv.TryGetValue("badgecolor",out v)){try{badgeInk=ColorTranslator.FromHtml(v);}catch{}}
         lyricSize = Num("ukuranlirik", 16, 10, 26);
         colorK = Num("kuatwarna", 80, 0, 100) / 100f;
         glassK = Num("kuatkaca", 60, 0, 100) / 100f;

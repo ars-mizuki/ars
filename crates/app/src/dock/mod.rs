@@ -63,6 +63,34 @@ const TIMER_REGION: usize = 109;
 const TIMER_RECONF: usize = 110;
 const TIMER_TRASH: usize = 111;
 const TIMER_REVEAL: usize = 112;
+const TIMER_ALERT: usize = 113;
+const WM_SEARCH_VISIBILITY: u32 = WM_APP + 194;
+static SHELL_MSG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const FLASH: usize = 0x8006;
+pub fn search_visible(visible: bool) {
+    let h = DOCK_HWND.load(Ordering::Relaxed);
+    if h != 0 {
+        unsafe {
+            let _ = PostMessageW(
+                Some(HWND(h as *mut _)),
+                WM_SEARCH_VISIBILITY,
+                WPARAM(visible as usize),
+                LPARAM(0),
+            );
+        }
+    }
+}
+fn needs_attention(h: isize, foreground: isize, flash: bool, hung: bool) -> bool {
+    h != 0 && (hung || (flash && h != foreground))
+}
+#[test]
+fn focus_acknowledges_flash_but_not_a_hung_app() {
+    assert!(needs_attention(1, 2, true, false));
+    assert!(!needs_attention(1, 1, true, false));
+    assert!(needs_attention(1, 1, false, true));
+    assert!(!needs_attention(1, 2, false, false));
+}
+
 const WM_BIN: u32 = WM_APP + 172;
 const WM_DISPLAYCHANGE: u32 = 0x007E;
 const WM_DPICHANGED: u32 = 0x02E0;
@@ -198,6 +226,8 @@ pub struct Dock {
     shown: bool,
     starting: bool,
     revealing: bool,
+    search_open: bool,
+    alerts: HashMap<isize, Instant>,
     overlap: Overlap,
     grace: bool,
     edge_armed: bool,
@@ -464,6 +494,8 @@ impl Dock {
                 shown: true,
                 starting: true,
                 revealing: false,
+                search_open: false,
+                alerts: HashMap::new(),
                 overlap: Overlap::default(),
                 grace: false,
                 edge_armed: false,
@@ -490,6 +522,9 @@ impl Dock {
             let appbar = dock.opts.appbar;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(dock) as isize);
             DOCK_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
+            SHELL_MSG.store(RegisterWindowMessageW(w!("SHELLHOOK")), Ordering::Relaxed);
+            let _ = RegisterShellHookWindow(hwnd);
+            timer(hwnd, TIMER_ALERT, 2500);
             windows::Win32::UI::Shell::DragAcceptFiles(hwnd, true);
             crate::prefs::listen(hwnd);
             tracker::install(on_windows_changed);
@@ -738,7 +773,7 @@ impl Dock {
             edge_armed: self.edge_armed,
             starting: self.starting,
             fullscreen: self.overlap.fullscreen,
-            revealing: self.revealing,
+            revealing: self.revealing || self.search_open,
         };
         let hide = self.off || should_hide(self.opts.mode, &inputs);
         self.sync_strip();
@@ -1562,6 +1597,7 @@ impl Dock {
         };
         self.hide_popups();
         match entry {
+            Entry::Start if crate::prefs::get().win_search => crate::spotlight::toggle(),
             Entry::Start => launch::toggle_start(self.start_open_at_press),
             Entry::Launchpad => crate::launchpad::toggle(),
             Entry::App(i) => {
@@ -2161,9 +2197,46 @@ impl Dock {
         }
     }
 
+    fn alert_tick(&mut self) {
+        let fg = focus::foreground();
+        self.alerts
+            .retain(|&h, t| h != fg && t.elapsed() < Duration::from_secs(30) && focus::is_alive(h));
+        let mut active = false;
+        let prefs = crate::prefs::get();
+        if self.shown && !prefs.reduce_motion && self.dragging.is_none() {
+            for (index, entry) in self.entries.iter().enumerate() {
+                let Entry::App(i) = entry else { continue };
+                let Some(item) = self.items.get(*i) else {
+                    continue;
+                };
+                if item.hwnds.iter().any(|&h| {
+                    needs_attention(h, fg, self.alerts.contains_key(&h), unsafe {
+                        IsHungAppWindow(HWND(h as *mut _)).as_bool()
+                    })
+                }) {
+                    active = true;
+                    if let Some(view) = self.views.get(index) {
+                        let _ = view.bounce(self.icon_y);
+                    }
+                }
+            }
+        }
+        timer(
+            self.hwnd,
+            TIMER_ALERT,
+            if active {
+                1000
+            } else if prefs.performance == 0 {
+                5000
+            } else {
+                2500
+            },
+        );
+    }
     fn on_timer(&mut self, id: usize) {
         kill(self.hwnd, id);
         match id {
+            TIMER_ALERT => self.alert_tick(),
             TIMER_WINDOWS => self.refresh_windows(),
             TIMER_APPBAR => {
                 if self.opts.appbar {
@@ -2267,6 +2340,28 @@ fn xy(lp: LPARAM) -> (f32, f32) {
 
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        WM_SEARCH_VISIBILITY => {
+            with_dock(hwnd, |d| {
+                d.search_open = wp.0 != 0;
+                d.update_visibility();
+            });
+            LRESULT(0)
+        }
+        n if n != 0 && n == SHELL_MSG.load(Ordering::Relaxed) => {
+            if lp.0 != 0 {
+                with_dock(hwnd, |d| match wp.0 {
+                    FLASH if focus::is_alive(lp.0) => {
+                        d.alerts.insert(lp.0, Instant::now());
+                        timer(hwnd, TIMER_ALERT, 60);
+                    }
+                    2 | 4 | 0x8004 => {
+                        d.alerts.remove(&lp.0);
+                    }
+                    _ => {}
+                });
+            }
+            LRESULT(0)
+        }
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         WM_MOUSEMOVE => {
             let (x, y) = xy(lp);
@@ -2398,6 +2493,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             DefWindowProcW(hwnd, msg, wp, lp)
         }
         WM_DESTROY => {
+            let _ = DeregisterShellHookWindow(hwnd);
             nacre_platform::shell::appbar::release();
             DOCK_HWND.store(0, Ordering::Relaxed);
             LRESULT(0)

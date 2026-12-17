@@ -12,6 +12,10 @@ partial class Island
     static readonly string[] AllCtl = { "Volume", "Kecerahan", "Output" };
     // tambahan detik ARS ditahan di layar sebelum terbang jadi tetes air
     const float ArsHold = 4f;
+    string badgeText="ARS", badgeFace="Segoe UI";
+    float badgeSize=18, badgeCycle=34;
+    bool badgeEnabled=true;
+    Color badgeInk=Color.FromArgb(131,223,255);
 
     static readonly Color ClockBlue = Color.FromArgb(75, 170, 255);
     static readonly string[] Digits = {
@@ -129,7 +133,8 @@ partial class Island
     {
         IdleFx f = new IdleFx();
         // waktu efektif: berhenti di 19.5 selama ArsHold, jadi ARS tampil lebih lama
-        float raw = (float)((DateTime.Now - idleAt).TotalSeconds % (30 + ArsHold));
+        float raw = (float)((DateTime.Now - idleAt).TotalSeconds % badgeCycle) * (30+ArsHold)/badgeCycle;
+        if(!badgeEnabled && raw>=16) raw=0;
         float c = raw < 19.5f ? raw : Math.Max(19.5f, raw - ArsHold);
         f.C = c;
         f.Split = c < 4 ? 0 : c < 5.4f ? Ease((c - 4) / 1.4f) : c < 26 ? 1 : c < 27.4f ? 1 - Ease((c - 26) / 1.4f) : 0;
@@ -155,6 +160,17 @@ partial class Island
         ang = (float)(-50 * Math.PI / 180);
         float cx = r.Right - 1.5f - rad, cy = r.Y + 1.5f + rad;
         return new PointF(cx + (float)Math.Cos(ang) * rad, cy + (float)Math.Sin(ang) * rad);
+    }
+
+    // Stable frames are keyed by the visible pose, not a continuously ticking clock.
+    string IdlePose(){
+        if(hideLine)return "hidden";
+        IdleFx f=Idle();
+        float c=f.C;
+        if((c>=16.3f && c<17.3f) || (c>19.5f && c<24.8f))
+            return "fx"+(int)(c*30);
+        if(c>=17.3f && c<=19.5f)return "badge";
+        return "eyes"+(int)(f.Split*100)+":"+ (int)(f.Look*100)+":"+ Mood();
     }
 
     void DrawIdle(Graphics g, RectangleF r)
@@ -265,18 +281,22 @@ partial class Island
         PointF t = new PointF(d.X - ca * 7, d.Y - sa * 7);   // tetes terbentuk 7px di dalam bezel
         if (c >= 16.5f && c < 21.9f)
         {
-            string abc = (nameText + "   ").Substring(0, 3);
-            float[] px = { r.X + 24, mid, r.Right - 24 };
-            Color[] col = { Color.FromArgb(255, 110, 140), Color.FromArgb(80, 230, 160), Color.FromArgb(90, 190, 255) };
-            for (int i = 0; i < 3; i++)
-            {
-                float pop = Back((c - 16.5f - i * 0.12f) / 0.7f);
-                float gi = Ease((f.Gather - i * 0.1f) / 0.8f);
-                if (pop < 0.05f || gi > 0.97f) continue;
-                float x = px[i] + (t.X - px[i]) * gi;
-                float y = cy + (t.Y - cy) * gi - (float)Math.Sin(Math.PI * gi) * 6 + (float)Math.Sin(Environment.TickCount / 1000.0 * 3 + i) * 0.8f * (1 - gi);
-                float size = Math.Max(2, 18 * pop * (1 - 0.65f * gi));
-                Label(g, abc.Substring(i, 1), size, col[i], x - 15, y - 0.66f * size, 30, StringAlignment.Center);
+            float pop=Back((c-16.5f)/0.7f), gather=Ease(f.Gather);
+            if(pop>0.01f && gather<0.98f) {
+                GraphicsState state=g.Save();
+                try {
+                    using(Font face=new Font(badgeFace,badgeSize,FontStyle.Regular,GraphicsUnit.Pixel))
+                    using(SolidBrush brush=new SolidBrush(Color.FromArgb((int)(255*(1-gather)),badgeInk)))
+                    using(StringFormat fmt=new StringFormat { Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap }) {
+                        SizeF measure=g.MeasureString(badgeText,face);
+                        float fit=Math.Min(1,Math.Min((r.Width-24)/Math.Max(1,measure.Width),(r.Height-3)/Math.Max(1,measure.Height)));
+                        float factor=fit*pop*(1-.85f*gather);
+                        g.TranslateTransform(mid+(t.X-mid)*gather,cy+(t.Y-cy)*gather-5*(float)Math.Sin(gather*Math.PI));
+                        g.ScaleTransform(factor,factor);
+                        g.DrawString(badgeText,face,brush,0,0,fmt);
+                    }
+                } catch(ArgumentException) { badgeFace="Segoe UI"; }
+                finally { g.Restore(state); }
             }
         }
         if (c >= 20.6f && c < 23f)

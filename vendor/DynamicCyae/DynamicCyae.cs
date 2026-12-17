@@ -243,7 +243,7 @@ partial class Island : Form
                 }
             }
             catch { media = null; mgr = null; }
-            wake.WaitOne(700);
+            wake.WaitOne(media==null ? 1250 : 700);
         }
     }
 
@@ -532,22 +532,29 @@ partial class Island : Form
     }
     RectangleF Pill() { return new RectangleF((W - w) / 2, 0, w, h); }
 
+    DateTime nextConfig, nextSystem;
     void Step()
     {
-        LoadConfig();
-        LoadStyle();
+        DateTime now=DateTime.Now;
+        if(now>=nextConfig){
+            nextConfig=now.AddMilliseconds(650);
+            LoadConfig(); LoadStyle();
+        }
         Housekeeping();
+        if(now>=nextSystem){
+        nextSystem=now.AddMilliseconds(350);
         bool plug = Plugged();
         if (plug != charging) { charging = plug; notifyUntil = DateTime.Now.AddSeconds(3); }
         bool full = Fullscreen();
         if (full != hidden) { hidden = full; ShowWindow(Handle, full ? 0 : 4); }
+        CheckLinks(); WatchEvents();
+        }
         if (hidden) { timer.Interval = 500; return; }
         Media m = media;
         if (m != null && m.Playing) lastPlaying = DateTime.Now;
         Point c = PointToClient(Cursor.Position);
         if (!custLoaded) { custLoaded = true; LoadConfig(); LoadCustom(); }
-        CheckLinks();
-        WatchEvents();
+
         if (pending && MouseButtons == MouseButtons.Left && (DateTime.Now - downAt).TotalMilliseconds > HoldMs
             && Math.Abs(Cursor.Position.X - downPt.X) + Math.Abs(Cursor.Position.Y - downPt.Y) < 10) StartCustom();
         CustomWatch(c);
@@ -581,11 +588,18 @@ partial class Island : Form
         bool moving = Math.Abs(tw - w) + Math.Abs(th - h) + Math.Abs(vw) + Math.Abs(vh) > 1;
         if (moving) { w += vw; h += vh; } else { w = tw; h = th; }
 
-        bool barMoving = false;
+
         bool playing = m != null && m.Playing;
         timer.Interval = moving ? 15 : notify ? 30 : editing ? 40 : playing ? 66 : 50;
         bool idle = !open && m == null && !notify && !note && !tRun;
         if (!idle) idleAt = DateTime.Now;
+        if(idle && !moving && !pressed && !pending && !custOn) {
+            string pose=IdlePose();
+            timer.Interval=hideLine?100:pose.StartsWith("fx")?33:65;
+            string idleKey=pose+"|"+rev+"|"+shelf.Count+"|"+DateTime.Now.ToString("HH:mm");
+            if(last!=idleKey){last=idleKey;Render();}
+            return;
+        }
         string key = "" + (idle ? Environment.TickCount / 50 : 0) + (notify ? Environment.TickCount / 30 : 0) + dotsHover + (Current() != null) + shelf.Count + dragOver + note + noteTitle + noteBody + DateTime.Now.ToString("HH:mm") + Battery() + open + notify + rev + "|" + mode + "|" + page + "," + (int)(vol * 100) + "," + bright + editing + (editing ? Environment.TickCount / 500 : 0) + (tRun ? (int)TRemain() : -1) + (m == null ? "" : m.Title + m.Artist + m.Playing + (int)m.Pos + (m.Art != null));
         if (open) timer.Interval = moving ? 15 : 30;
         if (open || moving || playing || pressed || key != last) { last = key; Render(); }
@@ -653,10 +667,11 @@ partial class Island : Form
     void Render()
     {
         Media m = view;
-        using (Bitmap bmp = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb))
+        Bitmap bmp=FrameBuffer();
         {
             using (Graphics g = Graphics.FromImage(bmp))
             {
+                g.Clear(Color.Transparent);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -728,14 +743,58 @@ partial class Island : Form
         }
     }
 
-    void Push(Bitmap bmp)
-    {
-        IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen);
-        IntPtr hbmp = bmp.GetHbitmap(Color.FromArgb(0)), old = SelectObject(mem, hbmp);
-        PT pos = new PT(Left, Top), size = new PT(bmp.Width, bmp.Height), src = new PT(0, 0);
-        BLEND b = new BLEND(); b.Alpha = 255; b.Format = 1;
-        UpdateLayeredWindow(Handle, screen, ref pos, ref size, mem, ref src, 0, ref b, 2);
-        SelectObject(mem, old); DeleteObject(hbmp); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen);
+    // A top-down DIB is both the drawing surface and the layered-window source.
+    [StructLayout(LayoutKind.Sequential)]
+    struct DibInfo {
+        public uint cb;
+        public int width,height;
+        public ushort planes,bpp;
+        public uint compression,bytes;
+        public int dx,dy;
+        public uint used,important;
+    }
+    [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc,ref DibInfo info,uint usage,out IntPtr bits,IntPtr section,uint offset);
+    Bitmap frame;
+    IntPtr frameDC,frameHandle,frameOld;
+    void FreeFrame(){
+        if(frame!=null){frame.Dispose();frame=null;}
+        if(frameDC!=IntPtr.Zero){
+            if(frameOld!=IntPtr.Zero)SelectObject(frameDC,frameOld);
+            DeleteDC(frameDC);frameDC=frameOld=IntPtr.Zero;
+        }
+        if(frameHandle!=IntPtr.Zero){DeleteObject(frameHandle);frameHandle=IntPtr.Zero;}
+    }
+    protected override void OnFormClosed(FormClosedEventArgs e){
+        timer.Stop(); FreeFrame(); base.OnFormClosed(e);
+    }
+    Bitmap FrameBuffer(){
+        if(frame!=null && frame.Width==Width && frame.Height==Height)return frame;
+        FreeFrame();
+        DibInfo info=new DibInfo{cb=40,width=Width,height=-Height,planes=1,bpp=32};
+        IntPtr bits;
+        frameDC=CreateCompatibleDC(IntPtr.Zero);
+        frameHandle=CreateDIBSection(frameDC,ref info,0,out bits,IntPtr.Zero,0);
+        if(frameDC!=IntPtr.Zero && frameHandle!=IntPtr.Zero && bits!=IntPtr.Zero){
+            frameOld=SelectObject(frameDC,frameHandle);
+            if(frameOld!=IntPtr.Zero && frameOld!=new IntPtr(-1)){
+                frame=new Bitmap(Width,Height,Width*4,PixelFormat.Format32bppPArgb,bits);
+                return frame;
+            }
+        }
+        FreeFrame();
+        return frame=new Bitmap(Width,Height,PixelFormat.Format32bppPArgb);
+    }
+    void Push(Bitmap bmp){
+        IntPtr mem=frameDC,copy=IntPtr.Zero,old=IntPtr.Zero;
+        if(mem==IntPtr.Zero){
+            mem=CreateCompatibleDC(IntPtr.Zero);
+            copy=bmp.GetHbitmap(Color.Transparent);
+            old=SelectObject(mem,copy);
+        }
+        PT pos=new PT(Left,Top),size=new PT(bmp.Width,bmp.Height),src=new PT(0,0);
+        BLEND b=new BLEND();b.Alpha=255;b.Format=1;
+        UpdateLayeredWindow(Handle,IntPtr.Zero,ref pos,ref size,mem,ref src,0,ref b,2);
+        if(copy!=IntPtr.Zero){SelectObject(mem,old);DeleteObject(copy);DeleteDC(mem);}
     }
 
     protected override void OnMouseDown(MouseEventArgs e)

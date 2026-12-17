@@ -36,7 +36,11 @@ class ArsLauncher : Form
     int cy = 4;                      // posisi baris berikutnya di dalam panel
     string stamp = "0";
 
-    Holder clock, lyricCol;
+    Holder clock, lyricCol, badgeColor;
+    TextBox badge;
+    ComboBox badgeFace;
+    TrackBar badgeSize;
+    int currentPage;
     ComboBox fontClock, fontIntro, fontMenu, fontLyric, lyricMode;
     TextBox hello, by, name;
     TrackBar lyricSize, colorPct;
@@ -56,7 +60,9 @@ class ArsLauncher : Form
             tabs[i].BackColor = current ? Color.FromArgb(32, 65, 87) : rail.BackColor;
             tabs[i].ForeColor = current ? Head : Color.FromArgb(205, 215, 233);
         }
+        currentPage=index;
         pageTitle.Text = tabs[index].Text.Trim();
+        preview.Invalidate();
     }
     void Round(Control c, int radius)
     {
@@ -137,6 +143,13 @@ class ArsLauncher : Form
         SliderRow("Tahan buat mode atur", "tahan", 4, 30, 12, 10, " dtk");
         body.Controls.Add(new Label { Location = new Point(0, cy), Size = new Size(1, 10) });
 
+        Section("ARS Drop · Teks");
+        badge=TextRow("Teks Island", "badgetext", "ARS");
+        badgeFace=FontRow("Font", "badgeface", false, "Segoe UI");
+        badgeSize=SliderRow("Ukuran teks", "badgesize", 10, 26, 18, 1, " px");
+        badgeColor=ColorRow("Warna", "badgecolor", "#83DFFF");
+        SliderRow("Siklus pergantian", "badgecycle", 12, 60, 34, 1, " dtk");
+        CheckRow("Tampilkan teks", "badgevisible", true);
         Button save = Btn("Simpan", 604, 492, 135);
         save.BackColor = Color.FromArgb(94,211,235);
         save.ForeColor = Bg;
@@ -324,6 +337,23 @@ class ArsLauncher : Form
             pill.AddArc(25,8,56,56,90,180); pill.AddArc(197,8,56,56,270,180); pill.CloseFigure();
             g.FillPath(Brushes.Black,pill);
         }
+        if(currentPage==5 && badge!=null && badgeColor!=null) {
+            using(Font f=new Font(badgeFace.SelectedItem as string ?? "Segoe UI",badgeSize.Value,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(SolidBrush brush=new SolidBrush(badgeColor.C))
+            using(StringFormat fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap}) {
+                string text=badge.Text.Trim();
+                if(text.Length==0)text="ARS";
+                g.TranslateTransform(139,36);
+                float fit=Math.Min(1,176f/Math.Max(1,g.MeasureString(text,f).Width));
+                g.ScaleTransform(fit,fit);
+                g.DrawString(text,f,brush,0,0,fmt);
+                g.ResetTransform();
+                g.ScaleTransform(preview.Width/504f,preview.Height/105f);
+                g.DrawString("Pratinjau teks",Font,Brushes.White,383,37,fmt);
+                g.DrawString("Saat Island idle",Font,Brushes.LightBlue,383,65,fmt);
+            }
+            return;
+        }
         float half = 278f, mid = half / 2;
         string font = fontClock.SelectedItem == null ? Pixel : (string)fontClock.SelectedItem;
         using (SolidBrush b = new SolidBrush(clock.C))
@@ -385,6 +415,7 @@ class ArsLauncher : Form
                 if (i > 0) kv[line.Substring(0, i)] = line.Substring(i + 1);
             }
             foreach (Opt o in opts) { string v; if (kv.TryGetValue(o.Key, out v)) o.Set(v); }
+            if (!kv.ContainsKey("badgetext") && kv.ContainsKey("nama")) badge.Text=kv["nama"];
             if (kv.ContainsKey("putar")) stamp = kv["putar"];
             status.Text = "";
         }
@@ -423,6 +454,7 @@ class ArsLauncher : Form
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         ArsLauncher f = new ArsLauncher();
+        if(Array.IndexOf(args,"--island-text")>=0)f.ActivatePage(5);
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) {
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
             float scale=Math.Min(g.DpiX/96f,Math.Min((area.Width-32)/766f,(area.Height-64)/556f));

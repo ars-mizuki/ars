@@ -2,6 +2,7 @@
 
 mod boot;
 mod companion;
+mod context_menu;
 mod controlcenter;
 mod dock;
 mod drop_win;

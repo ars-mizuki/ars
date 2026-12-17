@@ -14,7 +14,7 @@ static CHILDREN: Mutex<[Option<Child>; 2]> = Mutex::new([None, None]);
 fn prepare(launcher: bool) -> io::Result<PathBuf> {
     let root = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or(io::ErrorKind::NotFound)?)
         .join("ARS")
-        .join("DynamicCyae-ars8");
+        .join("DynamicCyae-ars10");
     fs::create_dir_all(&root)?;
     let target = root.join(if launcher {
         "ARS Launcher.exe"
@@ -85,7 +85,13 @@ fn attach(child: &Child) -> windows::core::Result<()> {
         AssignProcessToJobObject(HANDLE(job.as_raw_handle()), HANDLE(child.as_raw_handle()))
     }
 }
+pub fn customize() {
+    spawn(true, true)
+}
 pub fn launch(launcher: bool) {
+    spawn(launcher, false)
+}
+fn spawn(launcher: bool, customize: bool) {
     std::thread::spawn(move || {
         let mut children = CHILDREN.lock().unwrap();
         let slot = &mut children[launcher as usize];
@@ -101,8 +107,11 @@ pub fn launch(launcher: bool) {
             prepare(false)
         })
         .and_then(|path| {
-            Command::new(&path)
-                .env("ARS_SHELL", std::env::current_exe()?)
+            let mut cmd = Command::new(&path);
+            if customize {
+                cmd.arg("--island-text");
+            }
+            cmd.env("ARS_SHELL", std::env::current_exe()?)
                 .env("ARS_SESSION", std::process::id().to_string())
                 .current_dir(path.parent().unwrap())
                 .spawn()

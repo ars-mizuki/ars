@@ -295,7 +295,7 @@ pub fn init(comp: &Compositor) -> windows_core::Result<()> {
 
 fn apply_prefs() {
     CUSTOM_DESK.store(
-        prefs::get().hide_desktop_icons,
+        prefs::get().hide_desktop_icons && !prefs::get().windows_desktop_menu,
         std::sync::atomic::Ordering::Relaxed,
     );
     let want = prefs::get().menubar;
