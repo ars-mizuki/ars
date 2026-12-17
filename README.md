@@ -1,4 +1,4 @@
-# ARS 10.0.1 — Adaptive Responsive Shell
+# ARS 11.0.0 — Adaptive Responsive Shell
 
 ![Logo ARS](assets/ARS.png)
 

@@ -1,3 +1,7 @@
+## 11.0.0
+
+Pembaruan versi aplikasi, installer dan paket portable untuk rilis ARS 11. Pengaturan dan fitur versi 10.0.1 tetap tersedia.
+
 ## 10.0.1
 
 Klik kanan Dynamic Island untuk mengaktifkan atau menonaktifkan Auto-hide. Pengaturan ini juga tersedia di Studio.
