@@ -123,18 +123,6 @@ partial class Island : Form
         Location = new Point(s.Left + (s.Width - Width) / 2, s.Top);
 
         ContextMenuStrip menu = new ContextMenuStrip();
-        ToolStripMenuItem auto = new ToolStripMenuItem("Jalan saat Windows nyala");
-        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey)) auto.Checked = k != null && k.GetValue("DynamicCyae") != null;
-        auto.Click += delegate
-        {
-            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
-            {
-                if (auto.Checked) k.DeleteValue("DynamicCyae", false);
-                else k.DeleteValue("IslandLite", false); k.SetValue("DynamicCyae", "\"" + Application.ExecutablePath + "\"");
-                auto.Checked = !auto.Checked;
-            }
-        };
-        menu.Items.Add(auto);
         ToolStripMenuItem lm = new ToolStripMenuItem("Lirik online (lrclib.net)");
         lm.Checked = true;
         lm.Click += delegate { lm.Checked = lyricsOn = !lyricsOn; lyric = null; lyricKey = ""; SetStyle("lirik", lyricsOn ? "1" : "0"); };
@@ -147,14 +135,9 @@ partial class Island : Form
         lineM.Click += delegate { rgb = !rgb; SaveCustom(); SetStyle("garis", rgb ? "1" : "0"); };
         menu.Opening += delegate { lineM.Checked = rgb; };
         menu.Items.Add(lineM);
-        ToolStripMenuItem hideM = new ToolStripMenuItem("Auto hide (jadi garis biru)");
-        hideM.Click += delegate { autoHide = !autoHide; activeAt = DateTime.Now; SaveCustom(); SetStyle("autohide", autoHide ? "1" : "0"); };
-        menu.Opening += delegate { hideM.Checked = autoHide; };
-        menu.Items.Add(hideM);
-        menu.Items.Add("Buka ARS Launcher (semua pengaturan)", null, delegate
-        {
-            try { System.Diagnostics.Process.Start(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "ARS Launcher.exe")); }
-            catch { Note("Launcher", "ARS Launcher.exe tidak ketemu", "Taruh sefolder dengan DynamicCyae.exe"); }
+        menu.Items.Add("Pengaturan ARS", null, delegate {
+            try { System.Diagnostics.Process.Start(Environment.GetEnvironmentVariable("ARS_SHELL"), "--open-settings"); }
+            catch { Note("ARS", "Pengaturan tidak tersedia", "Buka ARS dari Start."); }
         });
         menu.Items.Add("Putar animasi hello", null, delegate { StartHello(); });
         menu.Items.Add("Ke tengah atas", null, delegate { ToCenter(); });
@@ -173,6 +156,9 @@ partial class Island : Form
             SetGlass(true);
             Render();
             timer.Start();
+            try {
+                using(var signal=EventWaitHandle.OpenExisting("Local\\ARS.Island."+Environment.GetEnvironmentVariable("ARS_SESSION"))) signal.Set();
+            } catch(WaitHandleCannotBeOpenedException) { }
             Thread t = new Thread(WatchMedia);
             t.IsBackground = true;
             t.Start();
@@ -314,7 +300,10 @@ partial class Island : Form
                     seen[n.Id] = sig;
                     string app = "Notifikasi";
                     try { app = n.AppInfo.DisplayInfo.DisplayName; } catch { }
-                    Past rec = Remember(app, title, body, n.CreationTime.LocalDateTime, n.Id);
+                    string sender = app;
+                    try { sender = n.AppInfo.AppUserModelId ?? app; } catch { }
+                    LoadProfile(n, sender);
+                    Past rec = Remember(app, title, body, n.CreationTime.LocalDateTime, n.Id, sender);
                     if (!first && popup) { Note(app, title, body, 7); noteRef = rec; }
                 }
                 catch { }
@@ -693,9 +682,10 @@ partial class Island : Form
                     if (noteRef != null) DrawNotif(g, r);
                     else
                     {
-                        Label(g, noteApp, 11, grey, x + 24, 7, r.Width - 48, StringAlignment.Near);
-                        Label(g, noteTitle, 13, Color.White, x + 24, 23, r.Width - 48, StringAlignment.Near);
-                        Label(g, noteBody, 12, grey, x + 24, 42, r.Width - 48, StringAlignment.Near);
+                        Icon_(g,"\uE7F4",20,accent,x+23,32);
+                        Label(g, noteApp, 11, grey, x + 43, 7, r.Width - 60, StringAlignment.Near);
+                        Label(g, noteTitle, 13, Color.White, x + 43, 23, r.Width - 60, StringAlignment.Near);
+                        Label(g, noteBody, 12, grey, x + 43, 42, r.Width - 60, StringAlignment.Near);
                     }
                 }
                 else if (!open && DateTime.Now < notifyUntil)
@@ -709,8 +699,32 @@ partial class Island : Form
                 else if (!open && tRun) Label(g, "Timer " + Time(TRemain()), 14, Color.FromArgb(80, 220, 120), x, 7, r.Width, StringAlignment.Center);
                 else if (!open) DrawIdle(g, r);
                 Deco(g, r);
+                g.ResetClip();
+                if (!open && !helloOn && !hideLine && !custOn && h>24) {
+                    int count=0;
+                    bool alert=DateTime.Now<noteUntil || DateTime.Now<notifyUntil;
+                    if (alert && m!=null && m.Playing) Satellite(g,r,count++,0);
+                    if (tRun && (alert || m!=null)) Satellite(g,r,count++,1);
+                    if (shelf.Count>0 && count<2) Satellite(g,r,count,2);
+                }
             }
             Push(bmp);
+        }
+    }
+
+    void Satellite(Graphics g,RectangleF r,int slot,int kind)
+    {
+        float x=slot==0?r.Right+7:r.Left-39, y=(r.Height-32)/2;
+        Color tint=kind==0?Color.FromArgb(110,206,255):kind==1?Color.FromArgb(93,240,185):Color.FromArgb(196,164,255);
+        Fill(g,Color.FromArgb(246,8,12,22),x,y,32,32,16);
+        using(Pen pen=new Pen(Color.FromArgb(115,tint),1.3f)) g.DrawEllipse(pen,x+1,y+1,30,30);
+        if(kind==1) {
+            using(Pen pen=new Pen(tint,2)) g.DrawArc(pen,x+4,y+4,24,24,-90,360f*(float)Math.Min(1,TRemain()/Math.Max(1,tSet)));
+            Icon_(g,"\uE916",12,tint,x+16,y+16);
+        } else if(kind==0) Icon_(g,"\uE8D6",16,tint,x+16,y+16);
+        else {
+            Icon_(g,"\uE8B7",14,tint,x+12,y+16);
+            Label(g,shelf.Count.ToString(),10,Color.White,x+19,y+9,10,StringAlignment.Center);
         }
     }
 

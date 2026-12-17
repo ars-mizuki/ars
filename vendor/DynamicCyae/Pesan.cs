@@ -140,8 +140,7 @@ partial class Island
         if (p == null) return;
         float x = r.X, rw = r.Width;
         Color ac = AppColor(p.App), grey = Color.FromArgb(150, 150, 158);
-        Fill(g, ac, x + 18, 14, 34, 34, 17);
-        Label(g, Initial(p.App), 16, Color.White, x + 18, 21, 34, StringAlignment.Center);
+        Profile(g,p,x+18,14,34);
         Label(g, p.App, 11, ac, x + 62, 10, rw - 200, StringAlignment.Near);
         Label(g, "ketuk buat buka", 10, Dim, x + rw - 150, 11, 110, StringAlignment.Far);
         Label(g, "×", 16, grey, x + rw - 34, 7, 20, StringAlignment.Center);
@@ -263,8 +262,7 @@ partial class Island
     {
         Past d = detail;
         float x = r.X, rw = r.Width;
-        Fill(g, AppColor(d.App), x + 24, 10, 32, 32, 16);
-        Label(g, Initial(d.App), 16, Color.White, x + 24, 17, 32, StringAlignment.Center);
+        Profile(g,d,x+24,10,32);
         Label(g, d.Title, 14, Color.White, x + 66, 10, rw - 100, StringAlignment.Near);
         Label(g, d.App, 11, grey, x + 66, 30, rw - 100, StringAlignment.Near);
         List<string> heads = new List<string>(), bodies = new List<string>();

@@ -118,6 +118,7 @@ enum Action {
     NotificationSettings,
     Profile(u8),
     Engine(bool),
+    Creator,
     Launcher,
     Share,
     Export,
@@ -1562,7 +1563,7 @@ impl Win {
                 RowDef::Seg(
                     prefs::tr("Mesin (mulai ulang)"),
                     vec![
-                        ("DynamicCyae", Action::Engine(true)),
+                        ("ARS Island", Action::Engine(true)),
                         ("Visor", Action::Engine(false)),
                     ],
                     usize::from(!s.dynamic),
@@ -1571,13 +1572,13 @@ impl Win {
             if s.dynamic {
                 if s.notch_enabled {
                     rows.push(RowDef::Pick(
-                        "DynamicCyae",
+                        "ARS Island",
                         prefs::tr("Buka").into(),
                         Action::StartIsland,
                     ));
                 }
                 rows.push(RowDef::Pick(
-                    "ARS Launcher",
+                    "Studio Island",
                     prefs::tr("Buka").into(),
                     Action::Launcher,
                 ));
@@ -1678,7 +1679,7 @@ impl Win {
                 g.1.insert(at, row);
             }
         }
-        if part < 3 {
+        if part < 3 && part != 1 {
             use nacre_core::settings::Reveal;
             let cur = match part {
                 0 => s.dock_reveal,
@@ -1728,6 +1729,14 @@ impl Win {
         };
         match page {
             0 => vec![
+                (
+                    Some("ARS Launcher"),
+                    vec![
+                        RowDef::Pick("Dynamic Island", prefs::tr("Buka").into(), Action::Tab(2)),
+                        RowDef::Pick("Tampilan Mac", prefs::tr("Tampilan").into(), Action::Tab(4)),
+                        RowDef::Pick("ARS Files", prefs::tr("Buka").into(), Action::Files),
+                    ],
+                ),
                 (
                     None,
                     vec![RowDef::Seg(
@@ -2011,18 +2020,6 @@ impl Win {
                                 prefs::tr("Aktifkan Rail"),
                                 s.menubar,
                                 Action::MenuBarOn,
-                            ),
-                            RowDef::Seg(
-                                prefs::tr("Perilaku"),
-                                [
-                                    (prefs::tr("Tetap"), Behavior::Fixed),
-                                    (prefs::tr("Menimpa"), Behavior::Overlay),
-                                    (prefs::tr("Pintar"), Behavior::Smart),
-                                ]
-                                .into_iter()
-                                .map(|(t, b)| (t, Action::Rail(b)))
-                                .collect(),
-                                beh_idx(s.rail),
                             ),
                             RowDef::Seg(
                                 prefs::tr("Latar Rail"),
@@ -2464,18 +2461,52 @@ impl Win {
                 }
                 vec![(None, rows)]
             }
+            16 => {
+                use nacre_core::settings::Reveal;
+                vec![(
+                    Some("Menu Bar"),
+                    vec![
+                        RowDef::Seg(
+                            "Menu Bar",
+                            [
+                                (prefs::tr("Tetap"), Behavior::Fixed),
+                                (prefs::tr("Menimpa"), Behavior::Overlay),
+                                ("Auto-hide", Behavior::Smart),
+                            ]
+                            .into_iter()
+                            .map(|(t, b)| (t, Action::Rail(b)))
+                            .collect(),
+                            beh_idx(s.rail),
+                        ),
+                        RowDef::Seg(
+                            prefs::tr("Kepekaan"),
+                            Reveal::ALL
+                                .iter()
+                                .map(|r| (prefs::tr(r.title()), Action::Reveal(1, *r)))
+                                .collect(),
+                            Reveal::ALL
+                                .iter()
+                                .position(|r| *r == s.rail_reveal)
+                                .unwrap_or(0),
+                        ),
+                    ],
+                )]
+            }
             11 => vec![(
                 Some("Adaptive Responsive Shell"),
-                vec![RowDef::Pick(
-                    concat!("ARS ", env!("CARGO_PKG_VERSION")),
-                    "ARS Files".into(),
-                    Action::Files,
-                )],
+                vec![
+                    RowDef::Pick("ARS", "github.com/ars-mizuki".into(), Action::Creator),
+                    RowDef::Pick(
+                        concat!("ARS ", env!("CARGO_PKG_VERSION")),
+                        "ARS Files".into(),
+                        Action::Files,
+                    ),
+                ],
             )],
             12 => vec![(
-                Some("DynamicCyae"),
+                Some("ARS Island"),
                 vec![RowDef::Pick(
-                    "ARS Launcher",
+                    "Studio Island",
                     prefs::tr("Buka").into(),
                     Action::Launcher,
                 )],
@@ -2630,7 +2661,7 @@ impl Win {
         );
         self.region_fixed(fx, fy, fw, fh, Action::Search);
 
-        let pages: [(&'static str, &'static str, [u8; 3], u8); 16] = [
+        let pages: [(&'static str, &'static str, [u8; 3], u8); 17] = [
             (prefs::tr("Umum"), "\u{E713}", [142, 142, 147], 0),
             ("Dock", "\u{E7C4}", [10, 132, 255], 1),
             ("Dynamic Island", "\u{E7F4}", [58, 58, 60], 2),
@@ -2647,6 +2678,7 @@ impl Win {
             (prefs::tr("Performa"), "\u{E9D9}", [45, 145, 191], 9),
             (prefs::tr("Pintasan"), "\u{E765}", [45, 145, 191], 15),
             (prefs::tr("Tentang"), "\u{E946}", [45, 145, 191], 11),
+            ("Auto-hide", "\u{E76B}", [45, 145, 191], 16),
         ];
         let mut sy = 92.0 * d;
         self.side.clear();
@@ -3412,6 +3444,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                         prefs::update(|s| s.dynamic = v);
                         crate::mainwin::relaunch();
                     }
+                }
+                Some(Action::Creator) => {
+                    nacre_platform::launch::open("https://github.com/ars-mizuki")
                 }
                 Some(Action::Launcher) => crate::companion::launch(true),
                 Some(Action::StartIsland) => crate::companion::launch(false),

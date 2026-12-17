@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.7.1"
+  #define AppVersion "8.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\target\release"
@@ -12,6 +12,8 @@
 AppId={{87A86AB2-D983-42AE-A433-90CB66DD8789}
 AppName={#AppName}
 AppVersion={#AppVersion}
+AppPublisher=ARS
+AppPublisherURL=https://github.com/ars-mizuki
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -42,8 +44,10 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\PANDUAN.md"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\ARS Files.lnk"
+
 [Icons]
-Name: "{autoprograms}\ARS Files"; Filename: "{app}\{#AppExe}"; Parameters: "--files"; Tasks: startmenu
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: startmenu
 
 [Registry]

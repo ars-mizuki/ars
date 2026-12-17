@@ -50,7 +50,6 @@ partial class Island
     string heldGroup, heldId;
     bool autoHide, hideLine;
     DateTime activeAt = DateTime.Now;
-    RectangleF ahRect;     // tombol Auto hide di mode atur
     static readonly string[] PageNames = { "Home", "Alat", "Rak", "Riwayat", "Sistem" };
 
     class Slot { public string Group, Id; public RectangleF R; }
@@ -136,7 +135,6 @@ partial class Island
 
     void CustomDown(float mx, float y)
     {
-        if (ahRect.Contains(mx, y)) { autoHide = !autoHide; activeAt = DateTime.Now; custTap = false; SaveCustom(); SetStyle("autohide", autoHide ? "1" : "0"); rev++; return; }
         Slot s = SlotAt(mx, y);
         custTap = true; downPt = Cursor.Position;
         if (s != null) { heldGroup = s.Group; heldId = s.Id; }

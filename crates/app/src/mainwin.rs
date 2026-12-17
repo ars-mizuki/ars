@@ -312,9 +312,6 @@ fn show_menu(hwnd: HWND) {
         if crate::prefs::get().notch_send {
             let _ = AppendMenuW(menu, MF_STRING, 4, w!("ARS Drop…"));
         }
-        if crate::prefs::get().dynamic {
-            let _ = AppendMenuW(menu, MF_STRING, 5, w!("ARS Launcher…"));
-        }
         let _ = AppendMenuW(
             menu,
             MF_STRING | check,
@@ -435,7 +432,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_COMMAND => {
             match wp.0 & 0xFFFF {
                 4 => crate::drop_win::open(),
-                5 => crate::companion::launch(true),
+
                 6 => crate::files::open(),
                 ID_SETTINGS => open_settings(),
                 ID_TOGGLE_TASKBAR => {

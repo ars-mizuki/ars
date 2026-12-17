@@ -1,3 +1,7 @@
+## 8.0.0
+
+Launcher terpadu, pembukaan saat login, avatar aplikasi pengirim, indikator aktivitas tambahan dan tab Auto-hide untuk Menu Bar.
+
 ## 0.7.1
 
 ARS Files memakai antarmuka GPUI asli dan dibuka dari Dock serta Quick Search sebagai aplikasi terpisah. Paket portable harus diekstrak lengkap.

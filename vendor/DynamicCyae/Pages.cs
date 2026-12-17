@@ -256,7 +256,7 @@ partial class Island
 
     void DrawPages(Graphics g, RectangleF r, Media m)
     {
-        hits.Clear(); slots.Clear(); ahRect = RectangleF.Empty;
+        hits.Clear(); slots.Clear();
         float x = r.X, pw = PageWidth();
         float dy = 107 - order.Count * 6;
         for (int i = 0; i < order.Count; i++)
@@ -351,7 +351,6 @@ partial class Island
             Label(g, "Mode atur: geser item, ketuk kosong = selesai", 10, Color.FromArgb(150, 255, 255, 255), x + 24, 8, 300, StringAlignment.Near);
             DrawHeld(g);
         }
-        AutoHideButton(g, x + pw);
         TapFlash(g);
     }
 

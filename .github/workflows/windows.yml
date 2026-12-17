@@ -5,11 +5,12 @@ on:
     tags: ["ars-v*"]
 permissions:
   contents: read
+  actions: read
 jobs:
   windows:
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -25,6 +26,28 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist
           git archive --format=zip --prefix=ARS/ -o dist/ARS-source.zip HEAD
+      - name: Check file manager source identity
+        id: files
+        run: |
+          if ((git rev-parse HEAD:vendor/files-ui) -eq 'dd552b7d9d3816e356bbd599a6f9fa8e3fb046d2') {
+            "reuse=true" >> $env:GITHUB_OUTPUT
+          }
+      - uses: actions/download-artifact@v5
+        if: steps.files.outputs.reuse == 'true'
+        continue-on-error: true
+        id: fetch
+        with:
+          name: ARS-Windows-x64
+          run-id: 49832620544
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Verify unchanged GPUI binaries
+        if: steps.fetch.outcome == 'success'
+        run: |
+          $zip = "previous/ARS-0.7.1-win-x64.zip"
+          if ((Get-FileHash $zip).Hash -ne "d2447cd20bd398d7a844a0342bdd5654cd640f4c17da7409685ab1880f93668c") { throw "Unexpected archive" }
+          Expand-Archive $zip previous/unpacked
+          "ARS_VERIFIED_FILES=$PWD/previous/unpacked/Files" >> $env:GITHUB_ENV
       - name: Test file manager core
         working-directory: vendor/files-ui
         run: cargo test --locked -p rf-core --lib
@@ -36,6 +59,16 @@ jobs:
             if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
           }
           ./installer/build-installer.ps1
+      - name: Verify installer in isolated folder
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'ARS Smoke'
+          $proc = Start-Process dist/ARS-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART',('/DIR="' + $dir + '"') -Wait -PassThru
+          if ($proc.ExitCode) { throw "Install failed" }
+          foreach ($file in 'ARS.exe','Files/ARS Files.exe','Files/directlook.exe','Files/rustyfiles_dialog.dll') {
+            if ((Get-FileHash "$dir/$file").Hash -ne (Get-FileHash "target/release/$file").Hash) { throw "Bad install $file" }
+          }
+          if ((Get-Item "$dir/ARS.exe").VersionInfo.ProductVersion -notlike '8.0.0*') { throw "Incorrect shell version" }
+          Get-FileHash dist/ARS-Setup.exe | Format-List
       - uses: actions/upload-artifact@v4
         with:
           name: ARS-Windows-x64

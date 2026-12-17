@@ -194,6 +194,22 @@ fn main() {
     prefs::init();
     nacre_platform::text::prefer(prefs::get().font.faces());
     let pref = prefs::get();
+    let mut intro = if args.exit_after.is_none() && !args.open_settings && !pref.reduce_motion {
+        companion::intro(!args.no_island && pref.dynamic && pref.notch_enabled).ok()
+    } else {
+        None
+    };
+    if let Some(child) = intro.as_mut() {
+        use std::io::Read;
+        if let Some(mut pipe) = child.stdout.take() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = pipe.read(&mut [0]);
+                let _ = tx.send(());
+            });
+            let _ = rx.recv_timeout(std::time::Duration::from_secs(3));
+        }
+    }
     let host = match nacre_ui::host::Host::new() {
         Ok(h) => h,
         Err(e) => {
@@ -214,9 +230,6 @@ fn main() {
     }
     mainwin::set_test_block(main_hwnd);
 
-    if !pref.drop_asked && args.exit_after.is_none() {
-        drop_win::offer();
-    }
     if !args.no_dock {
         let created = dock::Dock::create(
             &host,
@@ -329,6 +342,15 @@ fn main() {
         mainwin::set_taskbar_hidden(true);
     }
 
+    if let Some(mut child) = intro.take() {
+        drop(child.stdin.take());
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+    }
+    if !pref.drop_asked && args.exit_after.is_none() {
+        drop_win::offer();
+    }
     unsafe {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {

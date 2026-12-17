@@ -1,10 +1,16 @@
-# ARS 0.7.1 — Adaptive Responsive Shell
+# ARS 8.0.0 — Adaptive Responsive Shell
 
 ![Logo ARS](assets/ARS.png)
 
-Shell desktop eksperimental untuk Windows 11 x64. ARS mengembangkan ABRA 0.6.1 dengan Dock, Menu Bar, Control Center, widget, pencarian, dan pengalih aplikasi dari proyek asli. Kode shell menggunakan Rust, Win32, WinRT, dan Windows Composition. Dynamic Island bawaan adalah **DynamicCyae v6_0** dari arsip pengguna, dijalankan sebagai program C# WinForms terpisah tanpa mengubah sumbernya.
+Shell desktop eksperimental untuk Windows 11 x64. ARS mengembangkan ABRA 0.6.1 dengan Dock, Menu Bar, Control Center, widget, pencarian, dan pengalih aplikasi dari proyek asli. Kode shell menggunakan Rust, Win32, WinRT, dan Windows Composition. Dynamic Island bawaan adalah **DynamicCyae v6_0** dari arsip pengguna, dijalankan sebagai program C# WinForms terpisah dengan modifikasi untuk ARS 8.
 
-## Memperbarui dari 0.6.1 hingga 0.6.6
+## ARS 8.0
+
+Buka ARS dari Start atau ikon tray. Pengaturan umum menyatukan pintasan ke Dynamic Island, tampilan dan ARS Files. Atur sembunyi otomatis Menu Bar melalui tab terakhir Auto-hide. Saat jendela bertumpang tindih, arahkan pointer ke tepi atas untuk melihat Menu Bar kembali.
+
+Tekan Esc untuk melewati animasi pembuka. Izin notifikasi Windows diperlukan untuk membaca pengirim. Jika aplikasi tidak menyediakan ikon, ARS menampilkan inisial. Saat beberapa aktivitas berjalan, lingkaran di tepi kapsul menunjukkan musik, timer, dan jumlah berkas yang ditampung.
+
+## Memperbarui ARS
 
 Tutup ARS dari tray, tutup jendela Launcher dan ARS Files jika terbuka, lalu jalankan installer atau ganti seluruh folder portable. Konfigurasi lama tetap dipakai. Menu Bar kini menempatkan DynamicCyae di atas latar bar ketika pengguna berpindah jendela. ARS menyesuaikan ruang untuk kapsul ringkas dari posisi jendela dan skala island. Menempatkan island di tengah atas memberikan ruang paling banyak untuk menu dan jam.
 

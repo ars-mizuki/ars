@@ -48,12 +48,4 @@ partial class Island
         }
     }
 
-    // tombol auto hide, selalu kelihatan di pojok kanan atas panel
-    void AutoHideButton(Graphics g, float right)
-    {
-        ahRect = new RectangleF(right - 86, 6, 62, 17);
-        Fill(g, autoHide ? Color.FromArgb(40, 140, 80) : Color.FromArgb(40, 255, 255, 255), ahRect.X, ahRect.Y, ahRect.Width, ahRect.Height, 8.5f);
-        Label(g, "Auto hide", 10, autoHide ? Color.White : Dim, ahRect.X, ahRect.Y + 2, ahRect.Width, StringAlignment.Center);
-        hits.Add(new Hit { R = ahRect, D = delegate { autoHide = !autoHide; activeAt = DateTime.Now; SaveCustom(); SetStyle("autohide", autoHide ? "1" : "0"); } });
-    }
 }

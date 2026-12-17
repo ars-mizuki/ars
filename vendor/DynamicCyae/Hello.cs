@@ -6,7 +6,7 @@ using System.Drawing.Drawing2D;
 // animasi "hello" saat baru dibuka + polesan visual
 partial class Island
 {
-    bool helloOn = true;
+    bool helloOn = false;
     DateTime helloAt = DateTime.MinValue, openAt = DateTime.MinValue, tapAt = DateTime.MinValue;
     bool wasOpen;
     RectangleF tapRect;

@@ -80,7 +80,7 @@ class ArsLauncher : Form
     }
     ArsLauncher()
     {
-        Text = "ARS Launcher";
+        Text = "ARS · Studio Island";
         ClientSize = new Size(766, 556);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -93,7 +93,7 @@ class ArsLauncher : Form
         rail.BackColor = Color.FromArgb(18,25,39);
         Controls.Add(rail);
         rail.Controls.Add(new Label { Text = "ARS", Font = new Font("Segoe UI", 21,FontStyle.Bold), AutoSize = true, Location = new Point(18, 19) });
-        rail.Controls.Add(new Label { Text="LAUNCHER", ForeColor=Head,Font=new Font("Segoe UI Semibold",9),AutoSize=true,Location=new Point(90,35)});
+        rail.Controls.Add(new Label { Text="STUDIO", ForeColor=Head,Font=new Font("Segoe UI Semibold",9),AutoSize=true,Location=new Point(90,35)});
         rail.Controls.Add(new Label { Text="DYNAMIC ISLAND", ForeColor=Dim, Font=new Font("Segoe UI Semibold",8), AutoSize=true,Location=new Point(21,93)});
         pageTitle.SetBounds(232,18,500,39);
         pageTitle.Font=new Font("Segoe UI Semibold",17);
@@ -418,10 +418,11 @@ class ArsLauncher : Form
     }
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         SetProcessDPIAware();
         Application.EnableVisualStyles();
+        if(args.Length==2 && args[0]=="--boot"){Application.Run(new BootScreen(args[1]=="island"));return;}
         ArsLauncher f = new ArsLauncher();
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) {
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
@@ -430,5 +431,69 @@ class ArsLauncher : Form
             f.Font=new Font("Segoe UI",Math.Max(7f,9.5f*scale*96/g.DpiY));
         }
         Application.Run(f);
+    }
+}
+
+// The shell owns the write end until initialization is complete.
+sealed class BootScreen : Form {
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly Timer frames = new Timer { Interval = 16 };
+    volatile bool ready;
+    long fade;
+    public BootScreen(bool island) {
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        Bounds = Screen.PrimaryScreen.Bounds;
+        BackColor = Color.FromArgb(5,7,12);
+        ShowInTaskbar = false;
+        TopMost = true;
+        DoubleBuffered = true;
+        KeyPreview = true;
+        KeyDown += delegate(object sender, KeyEventArgs e) { if(e.KeyCode==Keys.Escape) Close(); };
+        Shown += delegate {
+            Refresh();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate {
+                try {
+                    using(var signal = new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,"Local\\ARS.Island."+Environment.GetEnvironmentVariable("ARS_SESSION"))) {
+                        using(var output=Console.OpenStandardOutput()) { output.WriteByte(1);output.Flush(); }
+                        Console.OpenStandardInput().ReadByte();
+                        if(island) signal.WaitOne(8000);
+                    }
+                } finally { ready=true; }
+            });
+            frames.Start();
+        };
+        frames.Tick += delegate {
+            long ms=clock.ElapsedMilliseconds;
+            if(ms>30000){Close();return;}
+            if(ready && ms>650 && fade==0) fade=ms;
+            if(fade>0) {
+                if(ms-fade>=300){Close();return;}
+                Opacity=1-(ms-fade)/300.0;
+            }
+            Invalidate();
+        };
+        FormClosed += delegate { frames.Dispose(); };
+    }
+    protected override void OnPaint(PaintEventArgs e) {
+        Graphics g=e.Graphics;
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        double t=clock.Elapsed.TotalSeconds;
+        float k=Math.Min(Width/1300f,Height/850f);
+        g.TranslateTransform(Width/2f,Height*.46f);
+        g.ScaleTransform(k,k);
+        float f=(float)(1-Math.Exp(-6*t));
+        using(var pen=new Pen(Color.FromArgb((int)(255*f),235,245,255),10)){
+            pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
+            g.DrawLines(pen,new PointF[]{new PointF(-43,34),new PointF(0,-42*f),new PointF(43,34)});
+            g.DrawLines(pen,new PointF[]{new PointF(-13,11),new PointF(0,34),new PointF(13,11)});
+        }
+        using(var pen=new Pen(Color.FromArgb(54,59,69),5)){
+            pen.StartCap=pen.EndCap=LineCap.Round;
+            g.DrawLine(pen,-88,102,88,102);
+            pen.Color=Color.White;
+            float end=fade>0?88:-88+160*(float)(1-Math.Exp(-t*1.6));
+            g.DrawLine(pen,-88,102,end,102);
+        }
     }
 }

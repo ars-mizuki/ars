@@ -5,20 +5,66 @@ using System.Drawing.Drawing2D;
 
 partial class Island
 {
-    class Past { public string App, Title, Body; public DateTime At; public uint Id; }
+    class Past { public string Sender, App, Title, Body; public DateTime At; public uint Id; }
     List<Past> history = new List<Past>();
     volatile bool notifOk;
     int histAt;
+    readonly Dictionary<string, Bitmap> profiles = new Dictionary<string, Bitmap>();
+    // Called from the notification watcher. Only fully decoded copies reach the UI.
+    void LoadProfile(Windows.UI.Notifications.UserNotification n,string key) {
+        if(string.IsNullOrEmpty(key)) return;
+        lock(profiles) if(profiles.ContainsKey(key)) return;
+        Bitmap image=null;
+        try {
+            // The WinRT Size projection is provided by the OS, outside the legacy C# reference set.
+            var display=n.AppInfo.DisplayInfo;
+            var getLogo=typeof(Windows.ApplicationModel.AppDisplayInfo).GetMethod("GetLogo");
+            var sizeType=getLogo.GetParameters()[0].ParameterType;
+            var size=Activator.CreateInstance(sizeType,new object[]{64f,64f});
+            var logo=(Windows.Storage.Streams.IRandomAccessStreamReference)getLogo.Invoke(display,new object[]{size});
+            using(var stream=Wait(logo.OpenReadAsync()))
+            using(var reader=new Windows.Storage.Streams.DataReader(stream.GetInputStreamAt(0))) {
+                if(stream.Size>0 && stream.Size<=2097152) {
+                    Wait(reader.LoadAsync((uint)stream.Size));
+                    byte[] bytes=new byte[reader.UnconsumedBufferLength];
+                    reader.ReadBytes(bytes);
+                    using(var data=new System.IO.MemoryStream(bytes))
+                    using(var src=Image.FromStream(data)) image=new Bitmap(src,64,64);
+                }
+            }
+        } catch { }
+        lock(profiles) {
+            if(profiles.Count>=100) {
+                string oldest=null;
+                foreach(string id in profiles.Keys){oldest=id;break;}
+                if(profiles[oldest]!=null) profiles[oldest].Dispose();
+                profiles.Remove(oldest);
+            }
+            profiles[key]=image;
+        }
+    }
+    void Profile(Graphics g, Past item,float x,float y,float d) {
+        Bitmap b;
+        lock(profiles) {
+            if(item.Sender!=null && profiles.TryGetValue(item.Sender,out b) && b!=null) {
+                Fill(g,Color.FromArgb(42,255,255,255),x,y,d,d,d*.32f);
+                g.DrawImage(b,x+1,y+1,d-2,d-2);
+                return;
+            }
+        }
+        Fill(g,AppColor(item.App),x,y,d,d,d/2);
+        Label(g,Initial(item.App),d>24?16:11,Color.White,x,y+d*.2f,d,StringAlignment.Center);
+    }
 
     // Id yang sama = notifikasi yang sama diperbarui (chat baru masuk), bukan baris baru
-    Past Remember(string app, string title, string body, DateTime at, uint id)
+    Past Remember(string app, string title, string body, DateTime at, uint id, string sender)
     {
         Past p = null;
         lock (history)
         {
             if (id != 0) foreach (Past h in history) if (h.Id == id) { p = h; break; }
             if (p == null) { p = new Past { Id = id }; history.Add(p); }
-            p.App = app; p.Title = title; p.Body = body; p.At = at;
+            p.Sender=sender; p.App = app; p.Title = title; p.Body = body; p.At = at;
             history.Sort(delegate(Past a, Past b) { return b.At.CompareTo(a.At); });
             if (history.Count > 100) history.RemoveAt(100);
         }
@@ -45,8 +91,7 @@ partial class Island
             float y = 30 + (i - histAt) * 35;
             bool ok = Copied(n);
             Pane(g, x + 14, y, 452, 32, 9, 0.9f);
-            Fill(g, AppColor(n.App), x + 22, y + 6, 20, 20, 10);
-            Label(g, Initial(n.App), 11, Color.White, x + 22, y + 10, 20, StringAlignment.Center);
+            Profile(g,n,x+22,y+6,20);
             Label(g, n.Title, 12, Color.White, x + 50, y + 8, 120, StringAlignment.Near);
             Label(g, (n.Body ?? "").Replace("\r", " ").Replace("\n", " "), 11, Dim, x + 176, y + 9, 190, StringAlignment.Near);
             Label(g, n.At.ToString("HH:mm"), 10, Dim, x + 368, y + 9, 42, StringAlignment.Far);

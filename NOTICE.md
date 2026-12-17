@@ -4,7 +4,7 @@ Required Notice: Copyright (c) 2026 Abdee Alfarizi
 
 ARS merupakan turunan nonkomersial [ABRA 0.6.1](https://github.com/abdeealfarizi/abra/tree/ea3dd97) oleh Abdee Alfarizi (kreativa.dev) dan kontributor. Terjemahan Spanyol oleh itssebxs. Lisensi ABRA dan perubahan shell ARS mengikuti PolyForm Noncommercial License 1.0.0 dalam LICENSE.md.
 
-DynamicCyae v6_0 dan ARS Launcher berasal dari arsip yang diberikan pengguna. Salinan asli disimpan dalam vendor/DynamicCyae. Versi launcher yang disesuaikan untuk 0.6.2 ada di crates/app/ArsLauncher.cs. Arsip tidak menyertakan lisensi distribusi terpisah. Pastikan memiliki izin pemilik sebelum membagikan kode atau paket yang memuatnya.
+DynamicCyae v6_0 dan ARS Launcher berasal dari arsip yang diberikan pengguna. Versi yang disesuaikan untuk ARS 8 disimpan dalam vendor/DynamicCyae. Versi launcher yang disesuaikan untuk 0.6.2 ada di crates/app/ArsLauncher.cs. Arsip tidak menyertakan lisensi distribusi terpisah. Pastikan memiliki izin pemilik sebelum membagikan kode atau paket yang memuatnya.
 
 Inter © 2016 The Inter Project Authors, SIL Open Font License 1.1. Lihat assets/fonts/Inter-LICENSE.txt atau Inter-LICENSE.txt dalam paket portable.
 

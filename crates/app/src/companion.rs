@@ -14,7 +14,7 @@ static CHILDREN: Mutex<[Option<Child>; 2]> = Mutex::new([None, None]);
 fn prepare(launcher: bool) -> io::Result<PathBuf> {
     let root = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or(io::ErrorKind::NotFound)?)
         .join("ARS")
-        .join("DynamicCyae-v6_0-ars2");
+        .join("DynamicCyae-ars8");
     fs::create_dir_all(&root)?;
     let target = root.join(if launcher {
         "ARS Launcher.exe"
@@ -99,6 +99,8 @@ pub fn launch(launcher: bool) {
             .and_then(|_| prepare(launcher))
             .and_then(|path| {
                 Command::new(&path)
+                    .env("ARS_SHELL", std::env::current_exe()?)
+                    .env("ARS_SESSION", std::process::id().to_string())
                     .current_dir(path.parent().unwrap())
                     .spawn()
             });
@@ -150,4 +152,15 @@ pub fn shutdown() {
             std::thread::sleep(std::time::Duration::from_millis(25));
         }
     }
+}
+
+pub fn intro(island: bool) -> io::Result<Child> {
+    let path = prepare(true)?;
+    Command::new(path)
+        .arg("--boot")
+        .arg(if island { "island" } else { "shell" })
+        .env("ARS_SESSION", std::process::id().to_string())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
 }

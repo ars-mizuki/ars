@@ -1,5 +1,5 @@
 param(
-  [string]$Version = "0.7.1",
+  [string]$Version = "8.0.0",
   [switch]$NoBuild
 )
 $ErrorActionPreference = "Stop"
@@ -31,6 +31,7 @@ if (-not $NoBuild) {
 
 Push-Location (Join-Path $root "vendor/files-ui")
 try {
+  if (!$env:ARS_VERIFIED_FILES) {
   cargo build --release --locked -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate
   if ($LASTEXITCODE) { throw "ARS Files build failed" }
   $dest = Join-Path $Source "Files"
@@ -38,6 +39,13 @@ try {
   Copy-Item "target/release/rustyfiles.exe" "$dest/ARS Files.exe" -Force
   foreach ($helper in "directlook.exe","rustyfiles-shellguard.exe","rustyfiles-elevated.exe","rustyfiles_dialog.dll") {
     Copy-Item "target/release/$helper" $dest -Force
+  }
+  } else {
+    $dest = Join-Path $Source "Files"
+    New-Item -ItemType Directory -Force $dest | Out-Null
+    foreach ($file in "ARS Files.exe","directlook.exe","rustyfiles-shellguard.exe","rustyfiles-elevated.exe","rustyfiles_dialog.dll") {
+      Copy-Item (Join-Path $env:ARS_VERIFIED_FILES $file) $dest -Force
+    }
   }
   $info = (Get-Item "$dest/ARS Files.exe").VersionInfo
   if ($info.ProductName -ne "ARS Files" -or $info.CompanyName) { throw "Unexpected ARS Files metadata" }
