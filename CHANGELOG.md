@@ -1,5 +1,7 @@
 ## 10.0.1
 
+Ikon dan label Launcher, ARS Files dan Quick Search di Dock mengikuti desain website ARS.
+
 Sakelar menu klik kanan ARS dapat dipakai saat ikon desktop terlihat maupun tersembunyi. Pilihan Windows 11 dan Classic tetap terpisah.
 
 ## 10.0.0

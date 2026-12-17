@@ -199,7 +199,7 @@ pub struct Dock {
     stack_files: Vec<String>,
     items: Vec<Item>,
     signature: Vec<(String, bool, usize, String)>,
-    icon_key: (nacre_core::settings::IconStyle, u8, bool, bool),
+    icon_key: (nacre_core::settings::IconStyle, u8, bool, bool, bool),
     seen: Vec<String>,
 
     entries: Vec<Entry>,
@@ -467,6 +467,7 @@ impl Dock {
                         p.icon_style,
                         p.icon_tint,
                         p.icon_pack,
+                        p.win_search,
                         crate::prefs::icon_dark(),
                     )
                 },
@@ -881,17 +882,29 @@ impl Dock {
         }
         self.views.clear();
         let icon = self.m.icon;
-        if !icons::is_themed(LAUNCHPAD_KEY) && !self.surfaces.contains_key(LAUNCHPAD_KEY) {
-            let px = ((self.m.icon * self.m.max_scale * 1.15) as i32).clamp(64, 256) as u32;
-            let p = crate::prefs::get();
-            let data = nacre_core::iconplate::style_icon_v(
-                &nacre_core::iconplate::launchpad_icon(px),
-                p.icon_style,
-                p.icon_tint,
-                crate::prefs::icon_dark(),
-            );
-            if let Ok(s) = self.gfx.surface_from_bgra(px, px, &data) {
-                self.surfaces.insert(LAUNCHPAD_KEY.to_string(), s);
+        use nacre_core::iconplate::{ars_tile, ArsTile};
+        let prefs = crate::prefs::get();
+        let px = ((icon * self.m.max_scale * 1.15) as i32).clamp(64, 256) as u32;
+        let mut tiles = vec![(LAUNCHPAD_KEY, ArsTile::Launcher)];
+        if prefs.win_search {
+            tiles.push((START_KEY, ArsTile::Search));
+        }
+        for it in &self.items {
+            if explorer(&it.path) || it.path.to_ascii_lowercase().ends_with("ars files.exe") {
+                tiles.push((&it.path, ArsTile::Files));
+            }
+        }
+        for (key, tile) in tiles {
+            if !self.surfaces.contains_key(key) && !icons::is_themed(key) {
+                let data = nacre_core::iconplate::style_icon_v(
+                    &ars_tile(px, tile),
+                    prefs.icon_style,
+                    prefs.icon_tint,
+                    crate::prefs::icon_dark(),
+                );
+                if let Ok(surface) = self.gfx.surface_from_bgra(px, px, &data) {
+                    self.surfaces.insert(key.to_owned(), surface);
+                }
             }
         }
         if !icons::is_themed(TRASH_PATH) && !self.surfaces.contains_key(TRASH_PATH) {
@@ -899,7 +912,7 @@ impl Dock {
         }
         for e in self.entries.clone() {
             let v = match e {
-                Entry::Start if custom_icons::has(START_KEY) => View::app(
+                Entry::Start if prefs.win_search || custom_icons::has(START_KEY) => View::app(
                     &self.comp,
                     &self.content,
                     START_KEY.to_string(),
@@ -1187,6 +1200,7 @@ impl Dock {
             s.icon_style,
             s.icon_tint,
             s.icon_pack,
+            s.win_search,
             crate::prefs::icon_dark(),
         );
         if key != self.icon_key {
@@ -1310,11 +1324,18 @@ impl Dock {
             return;
         }
         let label = match self.entries.get(slot) {
+            Some(Entry::Start) if crate::prefs::get().win_search => "Quick Search".to_string(),
             Some(Entry::Start) => crate::prefs::tr("Mulai").to_string(),
-            Some(Entry::Launchpad) => crate::prefs::tr("Apps").to_string(),
+            Some(Entry::Launchpad) => "Launcher".to_string(),
             Some(Entry::Trash) => crate::prefs::tr("Tempat sampah").to_string(),
             Some(Entry::Downloads) => crate::prefs::tr("Unduhan").to_string(),
             Some(Entry::App(i)) => match self.items.get(*i) {
+                Some(it)
+                    if explorer(&it.path)
+                        || it.path.to_ascii_lowercase().ends_with("ars files.exe") =>
+                {
+                    "ARS Files".to_string()
+                }
                 Some(it) => {
                     let f = nacre_platform::wins::names::friendly(&it.path);
                     if f.is_empty() {
@@ -1777,10 +1798,12 @@ impl Dock {
         } else if let Some(key) = info.special {
             items.push(menu::Item::action(
                 CMD_OPEN,
-                crate::prefs::tr(if key == START_KEY {
+                crate::prefs::tr(if key == START_KEY && crate::prefs::get().win_search {
+                    "Quick Search"
+                } else if key == START_KEY {
                     "Buka menu Mulai"
                 } else {
-                    "Buka Apps"
+                    "Launcher"
                 }),
                 true,
             ));
@@ -2074,7 +2097,9 @@ impl Dock {
                 if let Some(it) = &info.item {
                     launch::open(&it.path);
                 } else if let Some(key) = info.special {
-                    if key == START_KEY {
+                    if key == START_KEY && crate::prefs::get().win_search {
+                        crate::spotlight::toggle();
+                    } else if key == START_KEY {
                         launch::toggle_start(false);
                     } else {
                         crate::launchpad::toggle();

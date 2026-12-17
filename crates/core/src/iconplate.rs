@@ -298,51 +298,76 @@ pub fn free(bgra: &[u8], n: u32) -> Vec<u8> {
     with_shadow(&canvas, n)
 }
 
+// Match the website's 32-unit SVGs, scaled to 72% of the tile.
+#[derive(Clone, Copy)]
+pub enum ArsTile {
+    Launcher,
+    Files,
+    Search,
+}
+
 pub fn launchpad_icon(n: u32) -> Vec<u8> {
-    const DOTS: [[u8; 3]; 9] = [
-        [255, 69, 58],
-        [255, 159, 10],
-        [255, 214, 10],
-        [48, 209, 88],
-        [90, 200, 250],
-        [10, 132, 255],
-        [191, 90, 242],
-        [255, 55, 95],
-        [50, 173, 230],
-    ];
-    let mut canvas = vec![0u8; (n * n * 4) as usize];
-    let half = n as f32 * BODY / 2.0;
-    let c = n as f32 / 2.0;
-    let (pitch, radius) = (n as f32 * 0.205, n as f32 * 0.085);
+    ars_tile(n, ArsTile::Launcher)
+}
+
+pub fn ars_tile(n: u32, tile: ArsTile) -> Vec<u8> {
+    let (start, end) = match tile {
+        ArsTile::Launcher => ([245., 151., 255.], [99., 67., 250.]),
+        ArsTile::Files => ([112., 237., 255.], [5., 103., 244.]),
+        ArsTile::Search => ([104., 255., 207.], [0., 156., 152.]),
+    };
+    let mut canvas = vec![0; n as usize * n as usize * 4];
+    let size = n as f32 * BODY;
+    let scale = size * 0.72 / 32.;
     for y in 0..n {
-        let t = y as f32 / n as f32;
-        let (br, bg, bb) = (250.0 - 40.0 * t, 250.0 - 38.0 * t, 252.0 - 28.0 * t);
         for x in 0..n {
-            let cov = squircle_cov(n, half, x, y);
-            if cov <= 0.0 {
+            let cov = squircle_cov(n, size * 0.5, x, y);
+            if cov <= 0. {
                 continue;
             }
-            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-            let (mut r, mut g, mut b) = (br, bg, bb);
-            for (i, col) in DOTS.iter().enumerate() {
-                let (cx, cy) = (
-                    c + ((i % 3) as f32 - 1.0) * pitch,
-                    c + ((i / 3) as f32 - 1.0) * pitch,
-                );
-                let d = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt();
-                let k = (radius + 0.5 - d).clamp(0.0, 1.0);
-                if k > 0.0 {
-                    r += (col[0] as f32 - r) * k;
-                    g += (col[1] as f32 - g) * k;
-                    b += (col[2] as f32 - b) * k;
+            let unit = |i: u32| (i as f32 + 0.5 - n as f32 / 2.) / size + 0.5;
+            let (u, v) = (unit(x), unit(y));
+            let t = (0.366 * u + 0.634 * v).clamp(0., 1.);
+            let (a, b) = ((u - 0.5) * 32. / 0.72 + 16., (v - 0.5) * 32. / 0.72 + 16.);
+            let rect = |cx: f32, cy: f32, w: f32, h: f32, r: f32| {
+                let dx = ((a - cx).abs() - w + r).max(0.);
+                let dy = ((b - cy).abs() - h + r).max(0.);
+                dx.hypot(dy) - r
+            };
+            let mut paper = [255.; 3];
+            let distance = match tile {
+                ArsTile::Launcher => rect(
+                    if a < 16. { 10. } else { 23. },
+                    if b < 16. { 10. } else { 23. },
+                    5.,
+                    5.,
+                    3.,
+                ),
+                ArsTile::Files => {
+                    let front = rect(16., 19., 14., 8., 3.);
+                    let back = rect(16., 16.5, 14., 8.5, 3.)
+                        .min(rect(9., 11., 7., 7., 3.).max(a - 11. - (b - 4.) * 0.75));
+                    if front > 0. && back < front {
+                        paper = [167., 239., 255.];
+                        back
+                    } else {
+                        front
+                    }
                 }
-            }
-            let a = (cov * 255.0) as u32;
+                ArsTile::Search => {
+                    let ring = ((a - 14.).hypot(b - 14.) - 9.).abs() - 1.05;
+                    let q = ((a + b) * 0.5).clamp(21., 28.);
+                    ring.min((a - q).hypot(b - q) - 2.)
+                }
+            };
+            let mix = (0.5 - distance * scale).clamp(0., 1.);
             let i = ((y * n + x) * 4) as usize;
-            canvas[i] = (b as u32 * a / 255) as u8;
-            canvas[i + 1] = (g as u32 * a / 255) as u8;
-            canvas[i + 2] = (r as u32 * a / 255) as u8;
-            canvas[i + 3] = a as u8;
+            let alpha = (cov * 255.) as u8;
+            for k in 0..3 {
+                let base = start[k] + (end[k] - start[k]) * t;
+                canvas[i + 2 - k] = ((base + (paper[k] - base) * mix) * cov) as u8;
+            }
+            canvas[i + 3] = alpha;
         }
     }
     with_shadow(&canvas, n)
@@ -465,20 +490,20 @@ mod tests {
     }
 
     #[test]
-    fn launchpad_icon_has_body_dots_and_clear_corners() {
-        let n = 128u32;
-        let p = launchpad_icon(n);
-        assert_eq!(p.len(), (n * n * 4) as usize);
-        assert_eq!(alpha(&p, n, 1, 1), 0);
-        let mid = ((64 * n + 64) * 4) as usize;
-        assert!(
-            p[mid] > 200 && p[mid + 3] == 255,
-            "titik tengah berwarna cerah"
-        );
-        let body = ((20 * n + 64) * 4) as usize;
-        assert!(p[body + 1] > 200 && p[body + 3] > 240);
-        for px in p.chunks_exact(4) {
-            assert!(px[0] <= px[3] && px[1] <= px[3] && px[2] <= px[3]);
+    fn website_tiles_have_transparent_corners_and_white_glyphs() {
+        for (tile, x, y) in [
+            (ArsTile::Launcher, 49, 49),
+            (ArsTile::Files, 64, 72),
+            (ArsTile::Search, 59, 37),
+        ] {
+            let p = ars_tile(128, tile);
+            assert_eq!(p.len(), 128 * 128 * 4);
+            assert_eq!(alpha(&p, 128, 1, 1), 0);
+            let i = (y * 128 + x) * 4;
+            assert_eq!(&p[i..i + 4], &[255; 4]);
+            for px in p.chunks_exact(4) {
+                assert!(px[0] <= px[3] && px[1] <= px[3] && px[2] <= px[3]);
+            }
         }
     }
 }
