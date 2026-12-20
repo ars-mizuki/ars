@@ -1,3 +1,8 @@
+## 11.0.1
+
+- Dock langsung memulihkan jendela saat diklik, tanpa menunggu animasi. Klik pratinjau selalu menampilkan jendela yang dipilih.
+- Tombol kuning (−) meminimalkan satu jendela. Saat sudah diminimalkan, tombol hijau (+) memulihkannya. Tombol merah (×) tetap menutup jendela itu.
+
 ## 11.0.0
 
 Pembaruan versi aplikasi, installer dan paket portable untuk rilis ARS 11. Pengaturan dan fitur versi 10.0.1 tetap tersedia.

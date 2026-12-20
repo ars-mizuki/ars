@@ -8,9 +8,9 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/ars-mizuki/ars/releases/latest)
 [![Bahasa](https://img.shields.io/badge/Bahasa-Rust-DEA584?style=for-the-badge&logo=rust&logoColor=white)](https://github.com/ars-mizuki/ars)
-[![Versi terbaru](https://img.shields.io/badge/Versi-v11.0.0-2ea44f?style=for-the-badge)](https://github.com/ars-mizuki/ars/releases/latest)
+[![Versi terbaru](https://img.shields.io/badge/Versi-v11.0.1-2ea44f?style=for-the-badge)](https://github.com/ars-mizuki/ars/releases/latest)
 
-[**⬇ Download ARS 11.0.0**](https://github.com/ars-mizuki/ars/releases/latest) · [Semua rilis](https://github.com/ars-mizuki/ars/releases)
+[**⬇ Download ARS 11.0.1**](https://github.com/ars-mizuki/ars/releases/latest) · [Semua rilis](https://github.com/ars-mizuki/ars/releases)
 
 </div>
 
@@ -41,14 +41,14 @@ ARS adalah shell desktop eksperimental untuk **Windows 11 x64** yang dibangun de
 
 ## ⬇ Download
 
-Unduh versi terbaru, **ARS 11.0.0 untuk Windows x64**, dari halaman rilis:
+Unduh versi terbaru, **ARS 11.0.1 untuk Windows x64**, dari halaman rilis:
 
 ### 👉 [github.com/ars-mizuki/ars/releases/latest](https://github.com/ars-mizuki/ars/releases/latest)
 
 | Paket | Keterangan |
 | --- | --- |
 | **ARS-Setup.exe** | Installer per pengguna — cara termudah untuk memulai. |
-| **ARS-11.0.0-win-x64.zip** | Paket portable; ekstrak seluruh ZIP dan pertahankan folder `Files` di samping `ARS.exe`. |
+| **ARS-11.0.1-win-x64.zip** | Paket portable; ekstrak seluruh ZIP dan pertahankan folder `Files` di samping `ARS.exe`. |
 
 > Installer dan paket portable belum ditandatangani. Windows 11 memerlukan runtime .NET Framework 4.8 atau lebih baru.
 
