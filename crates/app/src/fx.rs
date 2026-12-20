@@ -24,11 +24,10 @@ const WM_FX: u32 = WM_APP + 60;
 const T_CAPTURE: usize = 1;
 const T_REFRESH: usize = 2;
 const T_HIDE: usize = 3;
-const T_RESTORE: usize = 4;
 
 static FX_HWND: AtomicIsize = AtomicIsize::new(0);
 static FLAGGED: Mutex<Vec<isize>> = Mutex::new(Vec::new());
-static OPEN_PARKED: Mutex<Option<Parked>> = Mutex::new(None);
+static OPEN_PARKED: Mutex<Option<(Parked, WINDOWPLACEMENT)>> = Mutex::new(None);
 const T_OPEN_POLL: usize = 7;
 const T_OPEN_END: usize = 8;
 const OPEN_WAIT_MS: u128 = 320;
@@ -44,11 +43,11 @@ fn open_file() -> std::path::PathBuf {
     crate::paths::config_dir().join("opening.txt")
 }
 
-fn hold_parked(p: Option<Parked>) {
+fn hold_parked(p: Option<(Parked, WINDOWPLACEMENT)>) {
     let mut g = OPEN_PARKED.lock().unwrap_or_else(|e| e.into_inner());
     *g = p;
     match p {
-        Some(p) => park::save(&open_file(), &[p]),
+        Some((p, _)) => park::save(&open_file(), &[p]),
         None => {
             let _ = std::fs::remove_file(open_file());
         }
@@ -57,8 +56,15 @@ fn hold_parked(p: Option<Parked>) {
 
 fn release_parked() {
     let p = OPEN_PARKED.lock().unwrap_or_else(|e| e.into_inner()).take();
-    if let Some(p) = p {
-        if park::is_parked(p.hwnd) {
+    if let Some((p, mut original)) = p {
+        if focus::is_minimized(p.hwnd) {
+            // GetWindowRect now returns the iconic position. Repair the
+            // *next* restore in workspace coordinates without showing it.
+            original.showCmd = SW_SHOWMINNOACTIVE.0 as u32;
+            unsafe {
+                let _ = SetWindowPlacement(HWND(p.hwnd as *mut _), &original);
+            }
+        } else if park::is_parked(p.hwnd) {
             park::unpark(&p);
         }
     }
@@ -84,7 +90,6 @@ struct Fx {
     current: isize,
     sprite: Option<SpriteVisual>,
     genie: Option<ContainerVisual>,
-    pending_restore: Option<(isize, isize)>,
     seen: HashSet<isize>,
     opened: HashSet<isize>,
     opening: Option<Opening>,
@@ -197,7 +202,6 @@ pub fn init(host: &Host) -> windows_core::Result<()> {
                 current: 0,
                 sprite: None,
                 genie: None,
-                pending_restore: None,
                 seen: HashSet::new(),
                 opened: HashSet::new(),
                 opening: None,
@@ -332,33 +336,19 @@ fn eligible(h: isize) -> bool {
     }
 }
 
-pub fn restore(target: isize, icon: (i32, i32, i32, i32), dock: isize) -> bool {
-    if !enabled() {
-        return false;
-    }
+/// The real window is already restored. This optional trail must never
+/// schedule a focus change, even when another animation interrupts it.
+pub fn animate_restore(target: isize, icon: (i32, i32, i32, i32)) {
     with_fx(|fx| {
-        if fx.pending_restore.is_some() {
-            return false;
-        }
         let Some(pos) = fx.parked.iter().position(|p| p.hwnd == target) else {
-            return false;
+            return;
         };
         let s = fx.parked.remove(pos);
-        let (x, y, w, h) = s.rect;
-        fx.play(s.surface.clone(), icon, (x, y, w, h), Kind::Restore);
-        fx.snap = Some(s);
-        fx.pending_restore = Some((target, dock));
-        unsafe {
-            SetTimer(
-                Some(fx.hwnd),
-                T_RESTORE,
-                START_DELAY + Kind::Restore.ms() - 30,
-                None,
-            );
+        if enabled() {
+            fx.play(s.surface.clone(), icon, s.rect, Kind::Restore);
+            fx.snap = Some(s);
         }
-        true
-    })
-    .unwrap_or(false)
+    });
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -382,9 +372,9 @@ impl Kind {
             }
             Kind::Restore => {
                 if g {
-                    470
+                    230
                 } else {
-                    340
+                    180
                 }
             }
             Kind::Close => 270,
@@ -626,7 +616,7 @@ impl Fx {
                         ],
                         ms,
                     )?;
-                    self.scalar(&obj, "Opacity", &[(0.0, 0.0), (0.12, 1.0), (1.0, 1.0)], ms)?;
+                    self.scalar(&obj, "Opacity", &[(0.0, 0.0), (0.12, 0.65), (1.0, 0.0)], ms)?;
                 }
                 Kind::Close => {
                     sprite.SetOffset(at_win)?;
@@ -779,8 +769,8 @@ impl Fx {
         let fade = self.comp.CreateScalarKeyFrameAnimation()?;
         if reverse {
             fade.InsertKeyFrame(0.0, 0.0)?;
-            fade.InsertKeyFrame(0.08, 1.0)?;
-            fade.InsertKeyFrame(1.0, 1.0)?;
+            fade.InsertKeyFrame(0.08, 0.65)?;
+            fade.InsertKeyFrame(1.0, 0.0)?;
         } else {
             fade.InsertKeyFrame(0.0, 1.0)?;
             fade.InsertKeyFrame(0.88, 1.0)?;
@@ -812,12 +802,19 @@ impl Fx {
             return;
         };
         flag(h);
+        let mut original = WINDOWPLACEMENT {
+            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
+        if unsafe { GetWindowPlacement(HWND(h as *mut _), &mut original) }.is_err() {
+            return;
+        }
         let Some(p) = park::park(h) else { return };
         if !park::is_parked(h) {
             park::unpark(&p);
             return;
         }
-        hold_parked(Some(p));
+        hold_parked(Some((p, original)));
         self.opening = Some(Opening {
             hwnd: h,
             target,
@@ -844,11 +841,7 @@ impl Fx {
             return;
         }
         if !focus::is_alive(h) || !park::is_parked(h) {
-            self.opening = None;
-            hold_parked(None);
-            unsafe {
-                let _ = KillTimer(Some(self.hwnd), T_OPEN_POLL);
-            }
+            self.end_open();
             return;
         }
         let shot = snapshot::capture(h, 1).filter(|s| !crate::stage::blank(&s.bmp));
@@ -982,7 +975,7 @@ impl Fx {
             },
             tracker::EV_MINIMIZE_START => {
                 if let Some(s) = &self.snap {
-                    if s.hwnd == h && self.pending_restore.is_none() {
+                    if s.hwnd == h {
                         let (surface, rect) = (s.surface.clone(), s.rect);
                         crate::dock::reveal_for(START_DELAY + Kind::Minimize.ms() + 450);
                         let icon = self.icon_rect(h);
@@ -1241,6 +1234,7 @@ impl Fx {
                 let _ = KillTimer(Some(self.hwnd), T_REFRESH);
                 self.end_open();
                 self.snap = None;
+                self.parked.clear();
                 self.hide_overlay();
                 restore_all();
             }
@@ -1262,7 +1256,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_TIMER => {
             let id = wp.0;
             match id {
-                T_HIDE | T_CAPTURE | T_RESTORE | T_SHADOW | T_OPEN_END => {
+                T_HIDE | T_CAPTURE | T_SHADOW | T_OPEN_END => {
                     let _ = KillTimer(Some(hwnd), id);
                 }
                 _ => {}
@@ -1278,16 +1272,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 T_OPEN_POLL => fx.poll_open(),
                 T_OPEN_END => fx.end_open(),
                 T_CAPTURE | T_REFRESH => fx.capture_current(id == T_REFRESH),
-                T_HIDE => {
-                    fx.hide_overlay();
-                    fx.pending_restore = None;
-                }
-                T_RESTORE => {
-                    if let Some((t, dock)) = fx.pending_restore {
-                        let ok = focus::activate(t, dock);
-                        log::line("fx", &format!("restore hwnd={t} ok={ok}"));
-                    }
-                }
+                T_HIDE => fx.hide_overlay(),
                 _ => {}
             });
             LRESULT(0)

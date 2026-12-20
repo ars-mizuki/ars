@@ -591,7 +591,7 @@ unsafe extern "system" fn mc_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             let target = with_mc(|m| m.tile_at(x, y).map(|i| m.tiles[i].hwnd)).flatten();
             close();
             if let Some(h) = target {
-                focus::activate(h, 0);
+                focus::raise(h);
             }
             LRESULT(0)
         }

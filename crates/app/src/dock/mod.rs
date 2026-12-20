@@ -20,7 +20,7 @@ use nacre_platform::{launch, log, sys};
 use nacre_ui::gfx::Gfx;
 use nacre_ui::glass::{GlassPanel, GlassParams, Tier};
 use nacre_ui::host::{Host, Surface};
-use preview::{Preview, PREVIEW_CLICK, PREVIEW_ENTER, PREVIEW_LEAVE};
+use preview::{Preview, PreviewAction, PREVIEW_CLICK, PREVIEW_ENTER, PREVIEW_LEAVE};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
@@ -1627,7 +1627,7 @@ impl Dock {
                 let Some(it) = self.items.get(i).cloned() else {
                     return;
                 };
-                if explorer(&it.path) {
+                if explorer(&it.path) && !it.running() {
                     crate::files::open();
                     return;
                 }
@@ -1637,7 +1637,14 @@ impl Dock {
                     } else {
                         it.hwnds[0]
                     };
-                    let ok = self.activate_target(target);
+                    let ok = if it.hwnds.len() == 1
+                        && !focus::is_minimized(target)
+                        && focus::is_front(target)
+                    {
+                        focus::minimize(target)
+                    } else {
+                        self.activate_target(target)
+                    };
                     log::line(
                         "dock",
                         &format!("aktifkan {} hwnd={target} ok={ok}", it.name),
@@ -1657,14 +1664,14 @@ impl Dock {
     }
 
     fn activate_target(&self, target: isize) -> bool {
-        if focus::is_minimized(target) {
+        let minimized = focus::is_minimized(target);
+        let ok = focus::raise(target);
+        if ok && minimized && !focus::is_minimized(target) {
             if let Some(r) = self.icon_rect(target) {
-                if crate::fx::restore(target, r, self.hwnd.0 as isize) {
-                    return true;
-                }
+                crate::fx::animate_restore(target, r);
             }
         }
-        focus::activate(target, self.hwnd.0 as isize)
+        ok
     }
 
     fn icon_rect(&self, hwnd: isize) -> Option<(i32, i32, i32, i32)> {
@@ -2364,13 +2371,18 @@ impl Dock {
 
     fn on_preview_click(&mut self, x: i32, y: i32) {
         let target = self.preview.as_ref().and_then(|p| p.hit(x, y));
-        if let Some((h, true)) = target {
-            focus::request_close(h);
-        } else if let Some((h, false)) = target {
-            let ok = self.activate_target(h);
-            log::line("dock", &format!("pratinjau → aktifkan hwnd={h} ok={ok}"));
-        }
         self.hide_popups();
+        match target {
+            Some((h, PreviewAction::Close)) => focus::request_close(h),
+            Some((h, PreviewAction::Minimize)) => {
+                focus::minimize(h);
+            }
+            Some((h, PreviewAction::Activate)) => {
+                let ok = self.activate_target(h);
+                log::line("dock", &format!("pratinjau → aktifkan hwnd={h} ok={ok}"));
+            }
+            None => {}
+        }
         self.start_grace();
     }
 }

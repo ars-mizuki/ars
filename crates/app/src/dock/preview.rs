@@ -55,12 +55,53 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PreviewAction {
+    Activate,
+    Minimize,
+    Close,
+}
+
+#[derive(Clone, Copy)]
+struct Controls {
+    minus: (i32, i32, i32),
+    close: (i32, i32, i32),
+    minimized: bool,
+}
+
+impl Controls {
+    fn new(right: i32, top: i32, size: i32, gap: i32, minimized: bool) -> Self {
+        Self {
+            minus: (right - 2 * size - gap, top, size),
+            close: (right - size, top, size),
+            minimized,
+        }
+    }
+
+    fn hit(self, x: i32, y: i32) -> Option<PreviewAction> {
+        if in_button(self.close, x, y) {
+            Some(PreviewAction::Close)
+        } else if in_button(self.minus, x, y) {
+            Some(if self.minimized {
+                PreviewAction::Activate
+            } else {
+                PreviewAction::Minimize
+            })
+        } else if x >= self.minus.0 && (self.minus.1..self.minus.1 + self.minus.2).contains(&y) {
+            // Ignore the gap between buttons instead of unexpectedly activating.
+            None
+        } else {
+            Some(PreviewAction::Activate)
+        }
+    }
+}
+
 struct Cell {
     left: i32,
     right: i32,
     hwnd: isize,
     thumb: Option<isize>,
-    close: (i32, i32, i32),
+    controls: Controls,
     pid: u32,
 }
 
@@ -116,6 +157,7 @@ impl Preview {
             ((nacre_platform::monitors::at(cx, bottom - 1).area.w - 8 - pad) / n as i32 - pad)
                 .max(title_h + 4),
         );
+        let button_size = title_h.min((tw - gap) / 2).max(1);
         let w = pad + n as i32 * (tw + pad);
         let h = pad + th + gap + title_h + pad;
         let x = nacre_platform::monitors::at(cx, bottom - 1)
@@ -129,6 +171,17 @@ impl Preview {
             px: (12.0 * d).round() as i32,
             weight: 500,
         };
+        // Share each surface across all thumbnails in this popup.
+        let surface = |action| {
+            gfx.surface_from_bgra(
+                button_size as u32,
+                button_size as u32,
+                &button_pixels(button_size, action),
+            )
+        };
+        let close = surface(PreviewAction::Close)?;
+        let minimize = surface(PreviewAction::Minimize)?;
+        let restore = surface(PreviewAction::Activate)?;
         for (i, (hwnd, title, minimized)) in windows.iter().take(n).enumerate() {
             let x0 = pad + i as i32 * (tw + pad);
             let thumb = if *minimized {
@@ -168,23 +221,29 @@ impl Preview {
                 let (dx, dy) = (x0 + (tw - dw) / 2, pad + (th - dh) / 2);
                 thumbnail::place(t, (dx, dy, dx + dw, dy + dh), 255);
             }
-            let left = x0 + tw - title_h;
-            let top = pad + th + gap;
-            let button = comp.CreateSpriteVisual()?;
-            button.SetSize(Vector2 {
-                X: title_h as f32,
-                Y: title_h as f32,
-            })?;
-            button.SetOffset(Vector3 {
-                X: left as f32,
-                Y: top as f32,
-                Z: 0.,
-            })?;
-            let image = close_pixels(title_h);
-            let sf = gfx.surface_from_bgra(title_h as u32, title_h as u32, &image)?;
-            button.SetBrush(&comp.CreateSurfaceBrushWithSurface(&sf)?)?;
-            self.popup.content.Children()?.InsertAtTop(&button)?;
-            let label = (tw - title_h - gap).max(1);
+            let top = pad + th + gap + (title_h - button_size) / 2;
+            let controls = Controls::new(x0 + tw, top, button_size, gap, *minimized);
+            for (rect, sf) in [
+                (
+                    controls.minus,
+                    if *minimized { &restore } else { &minimize },
+                ),
+                (controls.close, &close),
+            ] {
+                let button = comp.CreateSpriteVisual()?;
+                button.SetSize(Vector2 {
+                    X: rect.2 as f32,
+                    Y: rect.2 as f32,
+                })?;
+                button.SetOffset(Vector3 {
+                    X: rect.0 as f32,
+                    Y: rect.1 as f32,
+                    Z: 0.,
+                })?;
+                button.SetBrush(&comp.CreateSurfaceBrushWithSurface(sf)?)?;
+                self.popup.content.Children()?.InsertAtTop(&button)?;
+            }
+            let label = (controls.minus.0 - x0 - gap).max(1);
             if let Some(bmp) = render(title, &style, label, title_h) {
                 let surface = gfx.surface_from_bgra(bmp.w, bmp.h, &bmp.bgra)?;
                 let brush = comp.CreateSurfaceBrushWithSurface(&surface)?;
@@ -207,7 +266,7 @@ impl Preview {
                 GetWindowThreadProcessId(HWND(*hwnd as *mut _), Some(&mut pid));
             }
             self.cells.push(Cell {
-                close: (left, top, title_h),
+                controls,
                 pid,
                 left: x0 - pad / 2,
                 right: x0 + tw + pad / 2,
@@ -218,7 +277,7 @@ impl Preview {
         Ok(())
     }
 
-    pub fn hit(&self, x: i32, y: i32) -> Option<(isize, bool)> {
+    pub(super) fn hit(&self, x: i32, y: i32) -> Option<(isize, PreviewAction)> {
         if !self.is_visible() {
             return None;
         }
@@ -230,7 +289,7 @@ impl Preview {
         if pid == 0 || pid != c.pid {
             return None;
         }
-        Some((c.hwnd, in_button(c.close, x, y)))
+        Some((c.hwnd, c.controls.hit(x, y)?))
     }
 
     fn clear(&mut self) {
@@ -255,30 +314,54 @@ impl Preview {
 fn in_button((left, top, size): (i32, i32, i32), x: i32, y: i32) -> bool {
     (left..left + size).contains(&x) && (top..top + size).contains(&y)
 }
-fn close_pixels(size: i32) -> Vec<u8> {
+fn button_pixels(size: i32, action: PreviewAction) -> Vec<u8> {
     let mut pixels = Vec::with_capacity((size * size * 4) as usize);
+    // Premultiplied BGRA. A dark glyph keeps the amber and green buttons legible.
+    let (base, ink) = match action {
+        PreviewAction::Close => ([78., 64., 227.], 255.),
+        PreviewAction::Minimize => ([46., 192., 255.], 44.),
+        PreviewAction::Activate => ([108., 203., 54.], 32.),
+    };
     for y in 0..size {
         for x in 0..size {
             let u = ((x as f32 + 0.5) / size as f32 - 0.5).abs();
             let v = ((y as f32 + 0.5) / size as f32 - 0.5).abs();
             let a = ((0.43 - u.hypot(v)) * size as f32 + 0.5).clamp(0., 1.);
-            let line =
-                ((0.055 - (u - v).abs()).min(0.20 - u.max(v)) * size as f32 + 0.5).clamp(0., 1.);
-            for channel in [78., 64., 227., 255.] {
-                pixels.push(((channel + (255. - channel) * line) * a) as u8);
+            let distance = match action {
+                PreviewAction::Close => (0.055 - (u - v).abs()).min(0.20 - u.max(v)),
+                PreviewAction::Minimize => (0.05 - v).min(0.22 - u),
+                PreviewAction::Activate => (0.05 - u.min(v)).min(0.22 - u.max(v)),
+            };
+            let line = (distance * size as f32 + 0.5).clamp(0., 1.);
+            for channel in base {
+                pixels.push(((channel + (ink - channel) * line) * a) as u8);
             }
+            pixels.push((255. * a) as u8);
         }
     }
     pixels
 }
+
 #[test]
-fn close_only_in_button() {
-    for size in [26, 39, 52] {
-        let b = (200, 140, size);
-        assert!(in_button(b, 201, 141));
-        assert!(!in_button(b, 201, 100));
-        assert!(!in_button(b, 199, 141));
-        assert!(!in_button(b, 200 + size, 141));
-        assert_eq!(close_pixels(size).len(), (size * size * 4) as usize);
+fn preview_buttons_are_distinct_at_different_scales() {
+    use PreviewAction::*;
+    for size in [18, 26, 32, 39, 52] {
+        let c = Controls::new(200, 140, size, 6, false);
+        let x = c.minus.0 + size / 2;
+        assert_eq!(c.hit(x, 141), Some(Minimize));
+        assert_eq!(c.hit(x, 139), Some(Activate));
+        assert_eq!(c.hit(c.minus.0 + size, 141), None);
+        assert_eq!(c.hit(c.close.0, 141), Some(Close));
+        assert_eq!(c.hit(200, 141), None);
+        assert_eq!(c.hit(199, 140 + size), Some(Activate));
+        let parked = Controls::new(200, 140, size, 6, true);
+        assert_eq!(parked.hit(x, 141), Some(Activate));
+        assert_eq!(parked.hit(199, 141), Some(Close));
+        for action in [Activate, Minimize, Close] {
+            assert_eq!(
+                button_pixels(size, action).len(),
+                (size * size * 4) as usize
+            );
+        }
     }
 }
